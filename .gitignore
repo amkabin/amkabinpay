@@ -10,6 +10,7 @@ logs/
 !.env.example
 
 .DS_Store
+tsconfig.tsbuildinfo
 Thumbs.db
 .vscode/
 .idea/

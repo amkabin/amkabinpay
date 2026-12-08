@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import type http from 'node:http';
 import express from 'express';
 import type { Application, NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
@@ -98,17 +99,22 @@ app.use((_req: Request, res: Response) => {
   });
 });
 
-const server = app.listen(env.PORT, () => {
-  console.log(`Amkabin Pay server listening on :${env.PORT} (${env.NODE_ENV})`);
-});
+let server: http.Server | undefined;
+if (env.NODE_ENV !== 'test') {
+  server = app.listen(env.PORT, () => {
+    console.log(`Amkabin Pay server listening on :${env.PORT} (${env.NODE_ENV})`);
+  });
+}
+
+export { server };
 
 process.on('SIGTERM', async () => {
-  await server.close();
+  if (server) await server.close();
   await prisma.$disconnect();
 });
 
 process.on('SIGINT', async () => {
-  await server.close();
+  if (server) await server.close();
   await prisma.$disconnect();
 });
 

@@ -7,7 +7,6 @@ async function main() {
 
   const existing = await prisma.admin.findUnique({ where: { email: adminEmail } });
   if (existing) {
-    // eslint-disable-next-line no-console
     console.log(`Admin already exists: ${adminEmail}`);
     return;
   }
@@ -22,7 +21,6 @@ async function main() {
     },
   });
 
-  // eslint-disable-next-line no-console
   console.log(`Seeded admin: ${adminEmail}`);
 }
 
@@ -31,7 +29,6 @@ main()
     await prisma.$disconnect();
   })
   .catch(async (e) => {
-    // eslint-disable-next-line no-console
     console.error(e);
     await prisma.$disconnect();
     process.exit(1);
