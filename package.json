@@ -1,0 +1,35 @@
+{
+  "name": "amkabin-pay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Amkabin Pay — M-Pesa payment platform with a customer checkout and administrative dashboard.",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,blue \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "npm --workspace server run dev",
+    "dev:client": "npm --workspace client run dev",
+    "build": "npm run build:server && npm run build:client",
+    "build:server": "npm --workspace server run build",
+    "build:client": "npm --workspace client run build",
+    "typecheck": "npm --workspace server run typecheck && npm --workspace client run typecheck",
+    "lint": "eslint .",
+    "test": "npm --workspace server run test && npm --workspace client run test",
+    "db:migrate": "npm --workspace server run db:migrate",
+    "db:seed": "npm --workspace server run seed",
+    "db:test:setup": "npm --workspace server run db:test:setup"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.28.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.28.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.2.0",
+    "typescript-eslint": "^8.34.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
