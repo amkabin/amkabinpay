@@ -1,32 +1,21 @@
-import { z } from 'zod';
-
-export const ApiErrorSchema = z.object({
-  success: z.literal(false),
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-  }),
-});
-
-export type ApiError = z.infer<typeof ApiErrorSchema>;
-
+﻿export interface ApiErrorShape { code: string; message: string; }
+export interface ApiEnvelope<T> { success: boolean; data?: T; error?: ApiErrorShape; }
 export interface Transaction {
   id: string;
   transactionReference: string;
-  customer: { fullName: string; phoneNumber: string };
+  customer?: { fullName: string; phoneNumber: string };
   phoneNumber: string;
-  amount: number;
+  amount: number | string;
   description: string;
   accountReference: string;
   status: string;
-  resultCode?: number;
-  resultDescription?: string;
-  mpesaReceiptNumber?: string;
-  transactionDate?: string;
+  resultCode?: number | null;
+  resultDescription?: string | null;
+  mpesaReceiptNumber?: string | null;
+  transactionDate?: string | null;
   createdAt: string;
-  receipt?: { receiptNumber: string };
+  receipt?: { receiptNumber: string } | null;
 }
-
 export interface ApiClient {
   get: <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
   post: <T = unknown>(path: string, body?: unknown, init?: RequestInit) => Promise<T>;
@@ -34,54 +23,44 @@ export interface ApiClient {
   patch: <T = unknown>(path: string, body?: unknown, init?: RequestInit) => Promise<T>;
   del: <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
 }
-
-function json<T>(response: Response): Promise<T> {
+async function parseResponse<T>(response: Response): Promise<T> {
   const contentType = response.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
-    return Promise.reject(new Error('Unexpected response format.')) as Promise<T>;
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    return undefined as T;
   }
-  return response.json() as Promise<T>;
+  const payload = (await response.json()) as ApiEnvelope<unknown>;
+  if (!response.ok || payload.success === false) {
+    const message = payload.error?.message || `HTTP ${response.status}: ${response.statusText}`;
+    const error = new Error(message) as Error & { code?: string; status?: number };
+    error.code = payload.error?.code;
+    error.status = response.status;
+    throw error;
+  }
+  return payload as T;
 }
-
-function throwIfError(response: Response): void {
-  if (response.ok) return;
-  throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-}
-
 export const api = createClient();
-
 export function createClient(baseUrl = '/api'): ApiClient {
-  const request = async <T = unknown>(
-    method: string,
-    path: string,
-    body?: unknown,
-    init: RequestInit = {},
-  ): Promise<T> => {
-    const headers: Record<string, string> = {
-      ...(init.headers as Record<string, string> ?? {}),
-    };
-    const requestInit: RequestInit = {
-      ...init,
-      method,
-      headers,
-      credentials: 'include',
-    };
-
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      requestInit.body = JSON.stringify(body);
-    }
-
-    const response = await fetch(`${baseUrl}${path}`, requestInit);
-
-    if (response.status === 401) {
-      throw new Error('Authentication required.');
-    }
-
-    throwIfError(response);
-    return json<T>(response);
+  let csrfToken: string | null = null;
+  const getCsrf = async () => {
+    if (csrfToken) return csrfToken;
+    const res = await fetch(`${baseUrl}/auth/csrf`, { credentials: 'include' });
+    const payload = (await res.json()) as ApiEnvelope<{ csrfToken: string }>;
+    csrfToken = payload.data?.csrfToken ?? null;
+    return csrfToken;
   };
-
+  const request = async <T = unknown>(method: string, path: string, body?: unknown, init: RequestInit = {}): Promise<T> => {
+    const headers: Record<string, string> = { ...((init.headers as Record<string, string>) ?? {}) };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase())) {
+      // include CSRF for same-origin cookie-auth mutations
+      const token = await getCsrf().catch(() => null);
+      if (token) headers['X-CSRF-Token'] = token;
+    }
+    const response = await fetch(`${baseUrl}${path}`, { ...init, method, headers, credentials: 'include', body: body !== undefined ? JSON.stringify(body) : undefined });
+    if (response.status === 401) csrfToken = null;
+    return parseResponse<T>(response);
+  };
   return {
     get: <T = unknown>(path: string, init?: RequestInit) => request<T>('GET', path, undefined, init),
     post: <T = unknown>(path: string, body?: unknown, init?: RequestInit) => request<T>('POST', path, body, init),

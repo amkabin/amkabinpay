@@ -1,15 +1,19 @@
-import { compare, hash } from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
-import { prisma } from '../lib/prisma.js';
+﻿import { createHash, randomBytes } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { prisma } from './prisma.js';
 import { env, sessionCookieName, sessionTtlMs } from '../config/env.js';
-import { unauthorized } from '../lib/errors.js';
+import { unauthorized } from './errors.js';
 
 export function hashPassword(password: string): Promise<string> {
-  return hash(password, 12);
+  return bcrypt.hash(password, 12);
 }
 
 export async function verifyPassword(password: string, hashValue: string): Promise<boolean> {
-  return compare(password, hashValue);
+  return bcrypt.compare(password, hashValue);
+}
+
+function sha256(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
 }
 
 export function generateSessionToken(): string {
@@ -19,35 +23,31 @@ export function generateSessionToken(): string {
 export async function createSession(adminId: string): Promise<{ token: string; expiresAt: Date }> {
   const token = generateSessionToken();
   const expiresAt = new Date(Date.now() + sessionTtlMs);
-
-  const session = await prisma.session.create({
+  await prisma.session.create({
     data: {
-      tokenHash: await hashPassword(token),
+      tokenHash: sha256(token),
       adminId,
       expiresAt,
     },
   });
-
-  return { token: session.id, expiresAt };
+  return { token, expiresAt };
 }
 
 export async function getSession(token: string) {
   const session = await prisma.session.findUnique({
-    where: { id: token },
+    where: { tokenHash: sha256(token) },
     include: { admin: true },
   });
-
   if (!session) return null;
   if (session.expiresAt < new Date()) {
-    await prisma.session.delete({ where: { id: session.id } });
+    await prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
     return null;
   }
-
   return session;
 }
 
 export async function destroySession(token: string): Promise<void> {
-  await prisma.session.deleteMany({ where: { id: token } });
+  await prisma.session.deleteMany({ where: { tokenHash: sha256(token) } });
 }
 
 export function setSessionCookie(res: { cookie: (name: string, value: string, options: Record<string, unknown>) => void }, token: string): void {

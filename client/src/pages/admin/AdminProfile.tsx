@@ -36,7 +36,7 @@ export function AdminProfile() {
         <CardHeader title="Account" subtitle="Admin profile details." />
         {loading ? (
           <div className="h-48 flex items-center justify-center">
-            <p className="text-[#213B52]">Loading profile…</p>
+            <p className="text-[#213B52]">Loading profile...</p>
           </div>
         ) : (
           <div className="space-y-4">

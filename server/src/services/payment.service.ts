@@ -1,17 +1,11 @@
-import { env } from '../config/env.js';
+﻿import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
-import { badRequest, notFound } from '../lib/errors.js';
+import { badRequest, notFound, badGateway } from '../lib/errors.js';
 import { parseAmount } from '../lib/money.js';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, TransactionStatus } from '@prisma/client';
 import { normalizeKenyanPhone } from '../lib/phone.js';
-import { generateTransactionReference } from '../lib/reference.js';
-import {
-  initiateStkPush,
-  queryStkStatus,
-  parseMpesaCallback,
-  isCallbackSuccess,
-} from './daraja.service.js';
-import { TransactionStatus } from '@prisma/client';
+import { generateReceiptNumber, generateTransactionReference } from '../lib/reference.js';
+import { initiateStkPush, queryStkStatus, parseMpesaCallback } from './daraja.service.js';
 
 export interface StartPaymentInput {
   phoneNumber: string;
@@ -20,295 +14,215 @@ export interface StartPaymentInput {
   accountReference: string;
 }
 
-export interface StartPaymentResult {
-  transactionId: string;
-  transactionReference: string;
-  merchantRequestId: string;
-  checkoutRequestId: string;
-  responseCode: string;
-  responseDescription: string;
-  customerMessage: string;
-}
-
-export async function startPayment(input: StartPaymentInput): Promise<StartPaymentResult> {
+export async function startPayment(input: StartPaymentInput) {
   const phone = normalizeKenyanPhone(input.phoneNumber);
-  if (!phone) throw badRequest('Invalid Kenyan phone number.');
-
+  if (!phone) throw badRequest('Invalid Kenyan phone number. Use 07XXXXXXXX or 01XXXXXXXX.');
   const amount = parseAmount(input.amount);
-  if (amount === null) throw badRequest('Amount must be between 1 and 250,000 KES.');
+  if (amount === null) throw badRequest('Amount must be a whole number between 1 and 250,000 KES.');
+  if (!input.description?.trim() || input.description.length > 200) throw badRequest('Description is required and must be 200 characters or fewer.');
+  if (!input.accountReference?.trim() || input.accountReference.length > 12) throw badRequest('Account reference is required and must be 12 characters or fewer.');
+  if (!env.DARAJA_CALLBACK_URL) throw badGateway('Payment callback URL is not configured.');
 
-  if (!input.description || input.description.length > 200) {
-    throw badRequest('Description is required and must be 200 characters or fewer.');
-  }
-
-  if (!input.accountReference || input.accountReference.length > 12) {
-    throw badRequest('Account reference is required and must be 12 characters or fewer.');
-  }
-
-  const transactionReference = generateTransactionReference();
-  const callbackUrl = env.DARAJA_CALLBACK_URL;
-
-  let customer = await prisma.customer.findUnique({ where: { phoneNumber: phone } });
-  if (!customer) {
-    customer = await prisma.customer.create({
-      data: { phoneNumber: phone, fullName: 'Customer' },
-    });
-  }
+  const customer = await prisma.customer.upsert({
+    where: { phoneNumber: phone },
+    update: {},
+    create: { phoneNumber: phone, fullName: 'M-Pesa Customer' },
+  });
 
   const transaction = await prisma.transaction.create({
     data: {
-      transactionReference,
+      transactionReference: generateTransactionReference(),
       customerId: customer.id,
       phoneNumber: phone,
       amount,
-      description: input.description,
-      accountReference: input.accountReference,
-      status: TransactionStatus.PENDING,
+      description: input.description.trim(),
+      accountReference: input.accountReference.trim(),
+      status: 'PENDING',
     },
   });
 
-  let stkResponse;
   try {
-    stkResponse = await initiateStkPush({
+    const stkResponse = await initiateStkPush({
       phoneNumber: phone,
       amount,
-      description: input.description,
-      accountReference: input.accountReference,
-      transactionReference,
-      callbackUrl,
+      description: input.description.trim(),
+      accountReference: input.accountReference.trim(),
+      transactionReference: transaction.transactionReference,
+      callbackUrl: env.DARAJA_CALLBACK_URL,
     });
+
+    const updated = await prisma.transaction.update({
+      where: { id: transaction.id },
+      data: { merchantRequestId: stkResponse.MerchantRequestID, checkoutRequestId: stkResponse.CheckoutRequestID },
+      include: { customer: true, receipt: true },
+    });
+
+    return {
+      transactionId: updated.id,
+      transactionReference: updated.transactionReference,
+      merchantRequestId: updated.merchantRequestId,
+      checkoutRequestId: updated.checkoutRequestId,
+      responseCode: stkResponse.ResponseCode,
+      responseDescription: stkResponse.ResponseDescription,
+      customerMessage: stkResponse.CustomerMessage,
+      status: updated.status,
+    };
   } catch (error) {
     await prisma.transaction.update({
       where: { id: transaction.id },
-      data: { status: TransactionStatus.FAILED, resultDescription: 'STK Push initiation failed.' },
-    });
+      data: { status: 'FAILED', resultDescription: 'STK Push initiation failed.' },
+    }).catch(() => undefined);
     throw error;
   }
-
-  const updated = await prisma.transaction.update({
-    where: { id: transaction.id },
-    data: {
-      status: TransactionStatus.PROCESSING,
-      merchantRequestId: stkResponse.MerchantRequestID,
-      checkoutRequestId: stkResponse.CheckoutRequestID,
-    },
-  });
-
-  return {
-    transactionId: updated.id,
-    transactionReference: updated.transactionReference,
-    merchantRequestId: updated.merchantRequestId!,
-    checkoutRequestId: updated.checkoutRequestId!,
-    responseCode: stkResponse.ResponseCode,
-    responseDescription: stkResponse.ResponseDescription,
-    customerMessage: stkResponse.CustomerMessage,
-  };
 }
 
 export async function getTransaction(transactionId: string) {
-  const transaction = await prisma.transaction.findUnique({
-    where: { id: transactionId },
-    include: {
-      customer: true,
-      receipt: true,
-      callbacks: { orderBy: { createdAt: 'desc' }, take: 5 },
-    },
-  });
+  const transaction = await prisma.transaction.findUnique({ where: { id: transactionId }, include: { customer: true, receipt: true } });
   if (!transaction) throw notFound('Transaction not found.');
   return transaction;
 }
 
 export async function getTransactionByReference(transactionReference: string) {
-  const transaction = await prisma.transaction.findUnique({
-    where: { transactionReference },
-    include: {
-      customer: true,
-      receipt: true,
-      callbacks: { orderBy: { createdAt: 'desc' }, take: 5 },
-    },
-  });
+  const transaction = await prisma.transaction.findUnique({ where: { transactionReference }, include: { customer: true, receipt: true } });
   if (!transaction) throw notFound('Transaction not found.');
   return transaction;
 }
 
-export async function pollTransactionStatus(transactionId: string) {
-  const transaction = await getTransaction(transactionId);
+function mapResultCode(resultCode: number): TransactionStatus {
+  if (resultCode === 0) return 'SUCCESS';
+  if (resultCode === 1032) return 'CANCELLED';
+  if (resultCode === 1037) return 'TIMEOUT';
+  return 'FAILED';
+}
 
-  if (transaction.status !== TransactionStatus.PENDING && transaction.status !== TransactionStatus.PROCESSING) {
-    return transaction;
-  }
+async function ensureReceipt(tx: Prisma.TransactionClient, transactionId: string) {
+  await tx.receipt.upsert({
+    where: { transactionId },
+    update: {},
+    create: { transactionId, receiptNumber: generateReceiptNumber(), receiptStatus: 'ISSUED' },
+  });
+}
 
-  if (!transaction.checkoutRequestId || !transaction.merchantRequestId) {
-    return transaction;
-  }
+async function applyCallbackToTransaction(tx: Prisma.TransactionClient, checkoutRequestId: string, parsed: ReturnType<typeof parseMpesaCallback>) {
+  const existing = await tx.transaction.findFirst({ where: { checkoutRequestId } });
+  if (!existing) return null;
+  if (['SUCCESS', 'FAILED', 'CANCELLED', 'TIMEOUT'].includes(existing.status)) return existing;
 
-  const lastQuery = transaction.lastQueriedAt;
-  const now = Date.now();
-  const throttleMs = 15_000;
-  if (lastQuery && now - lastQuery.getTime() < throttleMs) {
-    return transaction;
-  }
+  const mapped = mapResultCode(parsed.resultCode);
+  const mpesaReceiptNumber = parsed.mpesaReceiptNumber ?? existing.mpesaReceiptNumber ?? undefined;
+  const finalStatus: TransactionStatus = mapped === 'SUCCESS' ? (mpesaReceiptNumber ? 'SUCCESS' : 'PROCESSING') : mapped;
 
-  let stkResult;
-  try {
-    stkResult = await queryStkStatus({
-      merchantRequestId: transaction.merchantRequestId,
-      checkoutRequestId: transaction.checkoutRequestId,
-    });
-  } catch {
-    await prisma.transaction.update({
-      where: { id: transaction.id },
-      data: { lastQueriedAt: new Date() },
-    });
-    return transaction;
-  }
-
-  const parsed = parseMpesaCallback({ Body: { stkCallback: stkResult } });
-
-  const resultCode = Number(stkResult.ResultCode ?? -1);
-
-  await prisma.transaction.update({
-    where: { id: transaction.id },
+  const updated = await tx.transaction.update({
+    where: { id: existing.id },
     data: {
-      lastQueriedAt: new Date(),
-      resultCode,
+      status: finalStatus,
+      resultCode: parsed.resultCode,
       resultDescription: parsed.resultDescription,
+      mpesaReceiptNumber: mpesaReceiptNumber ?? null,
+      transactionDate: parsed.transactionDate ?? existing.transactionDate,
+      phoneNumber: existing.phoneNumber || parsed.phoneNumber || existing.phoneNumber,
     },
   });
 
-  let updatedStatus: TransactionStatus = transaction.status;
-  if (isCallbackSuccess(resultCode)) {
-    updatedStatus = TransactionStatus.SUCCESS;
-    if (parsed.mpesaReceiptNumber) {
-      await prisma.transaction.update({
-        where: { id: transaction.id },
-        data: { mpesaReceiptNumber: parsed.mpesaReceiptNumber, transactionDate: parsed.transactionDate ?? new Date() },
-      });
-    }
-  } else if (resultCode === 1) {
-    updatedStatus = TransactionStatus.FAILED;
-  } else if (resultCode === 2) {
-    updatedStatus = TransactionStatus.CANCELLED;
-  } else {
-    updatedStatus = TransactionStatus.TIMEOUT;
+  if (finalStatus === 'SUCCESS' && mpesaReceiptNumber) {
+    await ensureReceipt(tx, updated.id);
   }
-
-  const updated = await prisma.transaction.update({
-    where: { id: transaction.id },
-    data: { status: updatedStatus },
-  });
-
-  return updated;
+  return tx.transaction.findUnique({ where: { id: updated.id }, include: { customer: true, receipt: true } });
 }
 
-interface CallbackResult {
-  processed: boolean;
-  transactionId: string | null;
-  status: TransactionStatus;
+export async function pollTransactionStatus(transactionId: string) {
+  const transaction = await getTransaction(transactionId);
+  if (['SUCCESS', 'FAILED', 'CANCELLED', 'TIMEOUT'].includes(transaction.status)) return transaction;
+  if (!transaction.checkoutRequestId) return transaction;
+
+  if (transaction.lastQueriedAt && Date.now() - transaction.lastQueriedAt.getTime() < 15_000) return transaction;
+  await prisma.transaction.update({ where: { id: transaction.id }, data: { lastQueriedAt: new Date() } });
+
+  try {
+    const stkResult = await queryStkStatus(transaction.checkoutRequestId);
+    const resultCode = Number(stkResult.ResultCode ?? NaN);
+    // Only apply definitive non-success outcomes from query. Success requires callback receipt number.
+    if (!Number.isNaN(resultCode) && resultCode !== 0) {
+      const mapped = mapResultCode(resultCode);
+      if (mapped !== 'SUCCESS') {
+        const updated = await prisma.$transaction(async (tx) => {
+          const existing = await tx.transaction.findUnique({ where: { id: transaction.id } });
+          if (!existing || ['SUCCESS', 'FAILED', 'CANCELLED', 'TIMEOUT'].includes(existing.status)) return existing;
+          return tx.transaction.update({
+            where: { id: existing.id },
+            data: { status: mapped, resultCode, resultDescription: stkResult.ResultDesc ?? stkResult.ResponseDescription ?? null },
+            include: { customer: true, receipt: true },
+          });
+        });
+        return updated ?? getTransaction(transaction.id);
+      }
+    }
+    await prisma.transaction.update({ where: { id: transaction.id }, data: { resultDescription: stkResult.ResultDesc ?? stkResult.ResponseDescription ?? transaction.resultDescription } }).catch(() => undefined);
+  } catch {
+    // keep pending
+  }
+  return getTransaction(transactionId);
 }
 
-/**
- * Idempotently processes a Daraja callback. Deduplicates by CheckoutRequestID.
- * Only transitions a transaction out of PENDING/PROCESSING.
- */
-export async function processCallback(payload: unknown): Promise<CallbackResult> {
+export async function processCallback(payload: unknown) {
   const parsed = parseMpesaCallback(payload);
   if (!parsed.checkoutRequestId) throw badRequest('Missing CheckoutRequestID in callback.');
 
-  const existing = await prisma.paymentCallback.findFirst({
-    where: { checkoutRequestId: parsed.checkoutRequestId },
-  });
-  if (existing && existing.processedAt) {
-    return { processed: false, transactionId: existing.transactionId ?? null, status: TransactionStatus.PENDING };
-  }
-
-  let transaction = await prisma.transaction.findFirst({
-    where: { checkoutRequestId: parsed.checkoutRequestId },
-  });
-
-  if (!transaction) {
-    transaction = await prisma.transaction.create({
-      data: {
-        transactionReference: `CALLBACK-${parsed.checkoutRequestId.slice(-8)}`,
-        customer: {
-          connectOrCreate: {
-            where: { phoneNumber: parsed.phoneNumber ?? 'UNKNOWN' },
-            create: { phoneNumber: parsed.phoneNumber ?? 'UNKNOWN', fullName: 'Customer' },
-          },
-        },
-        phoneNumber: parsed.phoneNumber ?? 'UNKNOWN',
-        amount: parsed.amount ?? 0,
-        description: 'M-Pesa Callback',
-        accountReference: 'CALLBACK',
-        status: parsed.resultCode === 0 ? TransactionStatus.SUCCESS : TransactionStatus.FAILED,
-        resultCode: parsed.resultCode,
-        resultDescription: parsed.resultDescription,
-        mpesaReceiptNumber: parsed.mpesaReceiptNumber,
-        transactionDate: parsed.transactionDate,
-        checkoutRequestId: parsed.checkoutRequestId,
-        merchantRequestId: parsed.merchantRequestId,
-      },
-    });
+  const existingCallback = await prisma.paymentCallback.findFirst({ where: { checkoutRequestId: parsed.checkoutRequestId } });
+  if (existingCallback) {
+    const tx = await prisma.transaction.findFirst({ where: { checkoutRequestId: parsed.checkoutRequestId }, include: { receipt: true } });
+    return { processed: false, duplicate: true, transactionId: tx?.id ?? existingCallback.transactionId ?? null, status: tx?.status ?? 'UNKNOWN' };
   }
 
   const result = await prisma.$transaction(async (tx) => {
-    const existingCallback = await tx.paymentCallback.findFirst({
-      where: { checkoutRequestId: parsed.checkoutRequestId },
-    });
+    let transaction = await tx.transaction.findFirst({ where: { checkoutRequestId: parsed.checkoutRequestId } });
+    const callbackPayload = payload as Prisma.InputJsonValue;
 
-    const callbackPayload: Prisma.InputJsonValue = (payload ?? {}) as Prisma.InputJsonValue;
-    const processingStatus = isCallbackSuccess(parsed.resultCode) ? 'SUCCESS' : 'FAILED';
-
-    let callback;
-    if (existingCallback) {
-      callback = await tx.paymentCallback.update({
-        where: { id: existingCallback.id },
-        data: {
-          callbackPayload,
-          processedAt: new Date(),
-          processingStatus,
-        },
+    if (!transaction) {
+      const phone = parsed.phoneNumber ? normalizeKenyanPhone(parsed.phoneNumber) ?? parsed.phoneNumber : 'UNKNOWN';
+      const customer = await tx.customer.upsert({
+        where: { phoneNumber: phone },
+        update: {},
+        create: { phoneNumber: phone, fullName: 'M-Pesa Customer' },
       });
-    } else {
-      callback = await tx.paymentCallback.create({
+      const mapped = mapResultCode(parsed.resultCode);
+      const canSucceed = mapped === 'SUCCESS' && Boolean(parsed.mpesaReceiptNumber);
+      transaction = await tx.transaction.create({
         data: {
+          transactionReference: generateTransactionReference('CB'),
+          customerId: customer.id,
+          phoneNumber: phone,
+          amount: parsed.amount ?? 0,
+          description: 'M-Pesa Callback',
+          accountReference: 'CALLBACK',
+          status: canSucceed ? 'SUCCESS' : mapped === 'SUCCESS' ? 'PROCESSING' : mapped,
+          resultCode: parsed.resultCode,
+          resultDescription: parsed.resultDescription,
+          mpesaReceiptNumber: parsed.mpesaReceiptNumber,
+          transactionDate: parsed.transactionDate,
           checkoutRequestId: parsed.checkoutRequestId,
-          transactionId: transaction.id,
-          callbackPayload,
-          processedAt: new Date(),
-          processingStatus,
+          merchantRequestId: parsed.merchantRequestId,
         },
       });
-    }
-
-    let targetStatus = transaction.status;
-    if (isCallbackSuccess(parsed.resultCode)) {
-      targetStatus = TransactionStatus.SUCCESS;
-    } else if (parsed.resultCode === 1) {
-      targetStatus = TransactionStatus.FAILED;
-    } else if (parsed.resultCode === 2) {
-      targetStatus = TransactionStatus.CANCELLED;
+      if (canSucceed && parsed.mpesaReceiptNumber) await ensureReceipt(tx, transaction.id);
     } else {
-      targetStatus = TransactionStatus.TIMEOUT;
+      await applyCallbackToTransaction(tx, parsed.checkoutRequestId, parsed);
+      transaction = await tx.transaction.findUnique({ where: { id: transaction.id } });
     }
 
-    const updated = await tx.transaction.update({
-      where: { id: transaction.id },
+    await tx.paymentCallback.create({
       data: {
-        status: targetStatus,
-        resultCode: parsed.resultCode,
-        resultDescription: parsed.resultDescription,
-        mpesaReceiptNumber: parsed.mpesaReceiptNumber ?? transaction.mpesaReceiptNumber,
-        transactionDate: parsed.transactionDate ?? transaction.transactionDate,
+        checkoutRequestId: parsed.checkoutRequestId,
+        transactionId: transaction?.id ?? null,
+        callbackPayload,
+        processedAt: new Date(),
+        processingStatus: 'PROCESSED',
       },
     });
 
-    return { callback, updated };
+    const finalTx = transaction ? await tx.transaction.findUnique({ where: { id: transaction.id } }) : null;
+    return { transactionId: finalTx?.id ?? null, status: finalTx?.status ?? 'UNKNOWN' };
   });
 
-  return {
-    processed: true,
-    transactionId: result.updated.id,
-    status: result.updated.status,
-  };
+  return { processed: true, duplicate: false, transactionId: result.transactionId, status: result.status };
 }

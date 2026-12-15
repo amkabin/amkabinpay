@@ -1,10 +1,11 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Card, CardHeader } from '../../components/ui/card';
 import { Alert } from '../../components/ui/alert';
 import { api } from '../../lib/api';
+import type { ApiEnvelope } from '../../lib/api';
 
 export function AdminLogin() {
   const navigate = useNavigate();
@@ -18,9 +19,9 @@ export function AdminLogin() {
     setError(null);
     setLoading(true);
     try {
-      await api.post('/auth/login', { email, password });
+      await api.post<ApiEnvelope<{ admin: unknown }>>('/auth/login', { email, password });
       navigate('/admin/dashboard', { replace: true });
-    } catch (err: unknown) {
+    } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed.');
       setLoading(false);
     }
@@ -29,45 +30,21 @@ export function AdminLogin() {
   return (
     <div className="max-w-md mx-auto px-4 py-12">
       <div className="text-center mb-8">
-        <div className="w-12 h-12 rounded-md bg-[#061528] flex items-center justify-center text-[#06CBF6] font-bold text-xl mx-auto mb-4">
-          A
-        </div>
+        <img src="/brand/amkabin-logo.png" alt="Amkabin" className="h-14 mx-auto mb-4 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
         <h1 className="text-2xl font-bold text-[#061528]">Admin Sign In</h1>
         <p className="mt-2 text-[#213B52]">Sign in to manage transactions and customers.</p>
       </div>
-
-      {error && <Alert variant="error">{error}</Alert>}
-
+      {error && <Alert variant="error" className="mb-4">{error}</Alert>}
       <Card>
         <CardHeader title="Credentials" subtitle="Enter your admin email and password." />
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Email"
-            type="email"
-            placeholder="admin@amkabintech.co.ke"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-          />
-          <Input
-            label="Password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-          <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-            {loading ? 'Signing in…' : 'Sign In'}
-          </Button>
+          <Input label="Email" type="email" placeholder="admin@amkabintech.co.ke" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+          <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</Button>
         </form>
       </Card>
-
-      <p className="mt-6 text-center text-xs text-[#213B52]">
-        <Link to="/" className="text-[#06CBF6] hover:underline">Back to customer payments</Link>
-      </p>
+      <p className="mt-6 text-center text-xs text-[#213B52]"><Link to="/" className="text-[#06CBF6] hover:underline">Back to customer payments</Link></p>
     </div>
   );
 }
-
 export default AdminLogin;
-
