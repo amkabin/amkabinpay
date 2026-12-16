@@ -1,7 +1,6 @@
 ﻿import express from 'express';
 import type { Request, Response } from 'express';
 import { requireAdminAuth, requireCsrf } from '../middleware/auth.js';
-import { prisma } from '../lib/prisma.js';
 import {
   getDashboardStats, getRevenueSeries, getStatusDistribution,
   listTransactions, listCustomers, getSettings, updateCompanySetting,
@@ -13,32 +12,6 @@ import { parseBody } from '../lib/http.js';
 import { adminTransactionsQuerySchema, dateRangeSchema } from '../lib/validation.js';
 
 const router = express.Router();
-
-// Temporary one-time admin seeder (remove after use).
-// Bypasses auth because no admin exists yet to authenticate.
-router.post('/_seed-admin', async (_req: Request, res: Response) => {
-  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@amkabintech.co.ke').toLowerCase().trim();
-  const adminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'Amkabin#Pay2026';
-
-  const existing = await prisma.admin.findUnique({ where: { email: adminEmail } });
-  if (existing) {
-    return res.json({ success: true, data: { admin: { email: existing.email }, alreadyExists: true } });
-  }
-
-  const { hashPassword } = await import('../lib/auth.js');
-  const passwordHash = await hashPassword(adminPassword);
-
-  const admin = await prisma.admin.create({
-    data: {
-      email: adminEmail,
-      passwordHash,
-      fullName: 'Amkabin Administrator',
-    },
-  });
-
-  return res.json({ success: true, data: { admin: { id: admin.id, email: admin.email }, alreadyExists: false } });
-});
-
 router.use(requireAdminAuth);
 
 function adminId(req: Request): string | undefined {
