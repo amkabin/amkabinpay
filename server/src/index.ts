@@ -41,16 +41,25 @@ app.use(
 app.use(cookieParser());
 app.use(express.raw({ type: '*/*' }));
 
-// Parse JSON bodies manually from raw buffer.
+// Read the raw request body and parse JSON manually. Express 5's
+// express.json() throws opaque SyntaxErrors on valid JSON bodies in
+// production (Node 26). Returning a Promise makes Express 5 await the
+// body read before calling the next handler.
 app.use((req: Request, _res: Response, next: NextFunction) => {
-  if (Buffer.isBuffer(req.body)) {
-    try {
-      req.body = req.body.toString('utf-8') ? JSON.parse(req.body.toString('utf-8')) : {};
-    } catch {
-      req.body = {};
-    }
-  }
-  next();
+  return new Promise<void>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf-8');
+      try {
+        req.body = raw ? JSON.parse(raw) : {};
+      } catch {
+        req.body = {};
+      }
+      resolve();
+    });
+    req.on('error', reject);
+  });
 });
 
 // Rate limits.
