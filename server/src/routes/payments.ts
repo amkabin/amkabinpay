@@ -2,7 +2,6 @@ import express from 'express';
 import type { Request, Response } from 'express';
 import { startPayment, getTransaction, pollTransactionStatus } from '../services/payment.service.js';
 import { parsePaymentBody } from '../lib/validation.js';
-import { env } from '../config/env.js';
 
 const router = express.Router();
 
@@ -17,8 +16,8 @@ router.post('/', async (req: Request, res: Response) => {
       success: false,
       error: {
         code: 'INTERNAL_ERROR',
-        message: env.NODE_ENV === 'production' ? 'Payment initiation failed.' : err.message,
-        details: env.NODE_ENV === 'production' ? undefined : err.details,
+        message: err.message,
+        details: err.details,
       },
     });
   }
