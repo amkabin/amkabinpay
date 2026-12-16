@@ -39,19 +39,23 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(express.text({ type: '*/*' }));
 
-// Parse JSON bodies manually so we control error handling instead of
-// relying on Express 5's body-parser which throws opaque SyntaxErrors.
+// Read the raw request body and parse JSON manually. Express 5's
+// express.json() throws opaque SyntaxErrors on valid JSON bodies in
+// production (Node 26). This manual parser gives us full control.
 app.use((req: Request, _res: Response, next: NextFunction) => {
-  if (req.is('application/json') && typeof req.body === 'string' && req.body.trim()) {
+  const chunks: Buffer[] = [];
+  req.on('data', (chunk: Buffer) => chunks.push(chunk));
+  req.on('end', () => {
+    const raw = Buffer.concat(chunks).toString('utf-8');
     try {
-      req.body = JSON.parse(req.body);
+      req.body = raw ? JSON.parse(raw) : {};
     } catch {
-      // Leave req.body as the raw string; route handlers will return 400.
+      req.body = raw;
     }
-  }
-  next();
+    next();
+  });
+  req.on('error', () => next());
 });
 
 // Rate limits.
