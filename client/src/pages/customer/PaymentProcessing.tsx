@@ -26,8 +26,8 @@ export function PaymentProcessing() {
         const tx = res.data?.transaction;
         if (!mounted || !tx) return;
         setStatus(tx.status);
-        if (tx.status === 'SUCCESS') { navigate(`/payment-success/${transactionId}`, { replace: true }); return; }
-        if (['FAILED', 'CANCELLED', 'TIMEOUT'].includes(tx.status)) { navigate(`/payment-failed/${transactionId}`, { replace: true }); return; }
+        if (tx.status === 'SUCCESS') { navigate(`/payment/success/${transactionId}`, { replace: true }); return; }
+        if (['FAILED', 'CANCELLED', 'TIMEOUT'].includes(tx.status)) { navigate(`/payment/failed/${transactionId}`, { replace: true }); return; }
         if (attempts.current >= 24) { setError('Payment is taking longer than expected. If you completed the prompt, wait a moment then refresh this page.'); return; }
         timer = window.setTimeout(tick, 5000);
       } catch (err) {

@@ -13,6 +13,24 @@ export function AdminLogin() {
   const [password, setPassword] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [checking, setChecking] = React.useState(true);
+
+  React.useEffect(() => {
+    api.get<ApiEnvelope<{ admin: unknown }>>('/auth/me')
+      .then(() => navigate('/admin/dashboard', { replace: true }))
+      .catch(() => setChecking(false));
+  }, [navigate]);
+
+  if (checking) {
+    return (
+      <div className="min-h-screen bg-[#F4F8FB] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-4 border-[#061528] border-t-[#06CBF6] rounded-full animate-spin" />
+          <p className="text-sm text-[#213B52]">Checking session...</p>
+        </div>
+      </div>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,4 +65,5 @@ export function AdminLogin() {
     </div>
   );
 }
+
 export default AdminLogin;

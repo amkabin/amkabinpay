@@ -19,7 +19,7 @@ export function Home() {
       setError('Enter a valid Safaricom number: 07XXXXXXXX, 01XXXXXXXX or 2547XXXXXXXX.');
       return;
     }
-    navigate('/payment-details', { state: { phone: normalized } });
+    navigate('/payment', { state: { phone: normalized } });
   };
 
   return (

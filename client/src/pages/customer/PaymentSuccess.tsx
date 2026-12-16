@@ -42,7 +42,7 @@ export function PaymentSuccess() {
           <div className="mt-6 flex flex-wrap gap-2 print:hidden">
             <Button variant="primary" onClick={() => window.print()}>Print Receipt</Button>
             <a className="inline-flex items-center justify-center rounded-md border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-workspace"
-              href={`/api/receipts/${reference}`} target="_blank" rel="noopener noreferrer">Download PDF</a>
+              href={`${import.meta.env.VITE_API_URL ?? ''}/receipts/${reference}`} target="_blank" rel="noopener noreferrer">Download PDF</a>
           </div>
         </>
       )}
