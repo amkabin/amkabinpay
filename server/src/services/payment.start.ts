@@ -94,15 +94,21 @@ export async function startPayment(input: StartPaymentInput) {
       transactionReference: created.transactionReference,
       callbackUrl: env.DARAJA_CALLBACK_URL,
     });
-    const updated = await prisma.transaction.update({
-      where: { id: created.id },
-      data: { merchantRequestId: stk.MerchantRequestID, checkoutRequestId: stk.CheckoutRequestID },
-    });
+    let updated = created;
+    try {
+      updated = await prisma.transaction.update({
+        where: { id: created.id },
+        data: { merchantRequestId: stk.MerchantRequestID, checkoutRequestId: stk.CheckoutRequestID },
+      });
+    } catch {
+      // DB update failed after Daraja accepted the STK Push.
+      // Return success anyway so the frontend navigates to polling.
+    }
     return {
       transactionId: updated.id,
       transactionReference: updated.transactionReference,
-      merchantRequestId: updated.merchantRequestId,
-      checkoutRequestId: updated.checkoutRequestId,
+      merchantRequestId: updated.merchantRequestId ?? stk.MerchantRequestID,
+      checkoutRequestId: updated.checkoutRequestId ?? stk.CheckoutRequestID,
       responseCode: stk.ResponseCode,
       responseDescription: stk.ResponseDescription,
       customerMessage: stk.CustomerMessage,
