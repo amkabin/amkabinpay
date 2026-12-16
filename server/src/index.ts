@@ -39,27 +39,15 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(express.raw({ type: '*/*' }));
+app.use(express.json({ limit: '1mb' }));
 
-// Read the raw request body and parse JSON manually. Express 5's
-// express.json() throws opaque SyntaxErrors on valid JSON bodies in
-// production (Node 26). Returning a Promise makes Express 5 await the
-// body read before calling the next handler.
-app.use((req: Request, _res: Response, next: NextFunction) => {
-  return new Promise<void>((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf-8');
-      try {
-        req.body = raw ? JSON.parse(raw) : {};
-      } catch {
-        req.body = {};
-      }
-      resolve();
-    });
-    req.on('error', reject);
-  });
+// Express 5's body-parser throws SyntaxError on invalid JSON. Catch it
+// here and return a clear 400 instead of a 500 INTERNAL_ERROR.
+app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (err instanceof SyntaxError && 'body' in err) {
+    return res.status(400).json({ success: false, error: { code: 'BAD_REQUEST', message: 'Invalid JSON body.' } });
+  }
+  next(err);
 });
 
 // Rate limits.
