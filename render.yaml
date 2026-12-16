@@ -20,7 +20,7 @@ services:
     name: amkabin-pay-api
     env: node
     rootDir: .
-    buildCommand: npm install --include=dev && npx prisma generate && npm --workspace apps/server run build
+    buildCommand: npm install --include=dev && npx prisma generate --schema apps/server/prisma/schema.prisma && npm --workspace apps/server run build
     startCommand: npx prisma migrate deploy && npm --workspace apps/server run start
     healthCheckPath: /health
     envVars:
