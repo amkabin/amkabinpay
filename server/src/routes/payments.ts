@@ -4,7 +4,6 @@ import { startPayment, getTransaction, pollTransactionStatus } from '../services
 import { parsePaymentBody } from '../lib/validation.js';
 
 const router = express.Router();
-router.use(express.json());
 
 router.post('/', async (req: Request, res: Response) => {
   try {
