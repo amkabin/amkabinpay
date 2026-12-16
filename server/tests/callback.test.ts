@@ -1,5 +1,8 @@
-﻿import { describe, it, expect, beforeEach } from 'vitest';
+﻿import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
+
+const mockFetch = vi.fn();
+const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 
 function successCallback(checkoutRequestId: string, receipt = 'MP123RECEIPT') {
   return {
@@ -39,12 +42,35 @@ describe('M-Pesa Callbacks', () => {
   const checkoutRequestId = 'CID-CALLBACK-TEST';
 
   beforeEach(async () => {
+    mockFetch.mockReset();
+    mockFetch.mockImplementation(async (url: string) => {
+      if (String(url).includes('/oauth/v1/generate')) return json({ access_token: 'test-token', expires_in: '3600' });
+      return json({ ResponseCode: '0', ResponseDescription: 'Success', ResultCode: '0', ResultDesc: 'Success' });
+    });
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+
     const { prisma } = await import('../src/lib/prisma.js');
     await prisma.receipt.deleteMany();
     await prisma.paymentCallback.deleteMany({ where: { checkoutRequestId } });
     await prisma.transaction.deleteMany({ where: { checkoutRequestId } });
-    await prisma.transaction.deleteMany({ where: { customer: { phoneNumber: '254712345678' } } });
     await prisma.customer.deleteMany({ where: { phoneNumber: '254712345678' } });
+    const customer = await prisma.customer.upsert({
+      where: { phoneNumber: '254712345678' },
+      update: {},
+      create: { phoneNumber: '254712345678', fullName: 'Callback Test' },
+    });
+    await prisma.transaction.create({
+      data: {
+        transactionReference: `AMK-CB-${Date.now()}`,
+        accountReference: 'CBTEST',
+        customerId: customer.id,
+        phoneNumber: customer.phoneNumber,
+        amount: 1000,
+        description: 'Callback test',
+        checkoutRequestId,
+        status: 'PENDING',
+      },
+    });
   });
 
   it('processes a success callback and marks the transaction SUCCESS', async () => {
@@ -55,9 +81,10 @@ describe('M-Pesa Callbacks', () => {
     expect(res.body.data.processed).toBe(true);
 
     const { prisma } = await import('../src/lib/prisma.js');
-    const tx = await prisma.transaction.findUnique({ where: { checkoutRequestId } });
+    const tx = await prisma.transaction.findUnique({ where: { checkoutRequestId }, include: { receipt: true } });
     expect(tx?.status).toBe('SUCCESS');
     expect(tx?.mpesaReceiptNumber).toBe('MP123RECEIPT');
+    expect(tx?.receipt?.receiptNumber).toMatch(/^AMK-R-/);
   });
 
   it('is idempotent: processing the same callback twice does not duplicate', async () => {
@@ -71,7 +98,7 @@ describe('M-Pesa Callbacks', () => {
     const count = await prisma.paymentCallback.count({ where: { checkoutRequestId } });
     expect(count).toBe(1);
 
-    const tx = await prisma.transaction.findUnique({ where: { checkoutRequestId } });
+    const tx = await prisma.transaction.findUnique({ where: { checkoutRequestId }, include: { receipt: true } });
     expect(tx?.status).toBe('SUCCESS');
   });
 
@@ -82,8 +109,37 @@ describe('M-Pesa Callbacks', () => {
     expect(res.body.success).toBe(true);
 
     const { prisma } = await import('../src/lib/prisma.js');
-    const tx = await prisma.transaction.findUnique({ where: { checkoutRequestId } });
+    const tx = await prisma.transaction.findUnique({ where: { checkoutRequestId }, include: { receipt: true } });
     expect(tx?.status).toBe('FAILED');
+    expect(tx?.receipt).toBeNull();
+  });
+
+  it('never moves a terminal transaction back to SUCCESS', async () => {
+    const { default: app } = await import('../src/index.js');
+    const { prisma } = await import('../src/lib/prisma.js');
+    await prisma.transaction.update({ where: { checkoutRequestId }, data: { status: 'CANCELLED' } });
+    await request(app).post('/api/callbacks/mpesa').send(successCallback(checkoutRequestId));
+    const tx = await prisma.transaction.findUnique({ where: { checkoutRequestId }, include: { receipt: true } });
+    expect(tx?.status).toBe('CANCELLED');
+    expect(tx?.receipt).toBeNull();
+  });
+
+  it('retries verification after a failed STK Query', async () => {
+    const { default: app } = await import('../src/index.js');
+    const queryFailed = { ok: false, status: 500, json: async () => ({ errorMessage: 'temporary' }) };
+    mockFetch.mockImplementation(async (url: string) => {
+      if (String(url).includes('/oauth/v1/generate')) return json({ access_token: 'test-token', expires_in: '3600' });
+      return queryFailed;
+    });
+    const first = await request(app).post('/api/callbacks/mpesa').send(successCallback(checkoutRequestId));
+    expect(first.body.data.status).toBe('PROCESSING');
+
+    mockFetch.mockImplementation(async (url: string) => {
+      if (String(url).includes('/oauth/v1/generate')) return json({ access_token: 'test-token', expires_in: '3600' });
+      return json({ ResponseCode: '0', ResultCode: '0', ResultDesc: 'Success' });
+    });
+    const second = await request(app).post('/api/callbacks/mpesa').send(successCallback(checkoutRequestId));
+    expect(second.body.data.status).toBe('SUCCESS');
   });
 
   it('rejects a callback missing CheckoutRequestID', async () => {

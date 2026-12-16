@@ -2,46 +2,73 @@
 import { Link } from 'react-router-dom';
 import { Card, CardHeader } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
+import { LineChart, BarChart, DonutChart, type SeriesPoint, type StatusSlice } from '../../components/charts';
 import { api } from '../../lib/api';
 import type { Transaction, ApiEnvelope } from '../../lib/api';
 
 interface DashboardStats {
-  totalTransactions: number;
-  totalAmount: number;
-  successCount: number;
-  failedCount: number;
-  pendingCount: number;
+  totalAttempts: number;
+  totalRevenue: number;
+  successfulTransactions: number;
+  failedTransactions: number;
+  pendingTransactions: number;
+  uniqueCustomers: number;
+  successRate: number;
   recentTransactions: Transaction[];
 }
 
 export function AdminDashboard() {
+  const [from, setFrom] = React.useState('');
+  const [to, setTo] = React.useState('');
   const [stats, setStats] = React.useState<DashboardStats | null>(null);
+  const [series, setSeries] = React.useState<SeriesPoint[]>([]);
+  const [distribution, setDistribution] = React.useState<StatusSlice[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    api.get<ApiEnvelope<DashboardStats>>('/admin/dashboard/stats')
-      .then((res) => setStats(res.data ?? null))
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load dashboard.'))
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    setLoading(true);
+    Promise.all([
+      api.get<ApiEnvelope<DashboardStats>>(`/admin/dashboard/stats?${params}`),
+      api.get<ApiEnvelope<{ series: SeriesPoint[]; distribution: StatusSlice[] }>>(`/admin/dashboard/series?${params}`),
+    ]).then(([a, b]) => {
+      setStats(a.data ?? null);
+      setSeries(b.data?.series ?? []);
+      setDistribution(b.data?.distribution ?? []);
+      setError(null);
+    }).catch((e) => setError(e instanceof Error ? e.message : 'Failed to load dashboard.'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [from, to]);
 
   const statCards = stats ? [
-    { label: 'Total Transactions', value: String(stats.totalTransactions) },
-    { label: 'Total Collected', value: new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(Number(stats.totalAmount || 0)) },
-    { label: 'Successful', value: String(stats.successCount) },
-    { label: 'Failed', value: String(stats.failedCount) },
-    { label: 'Pending', value: String(stats.pendingCount) },
+    { label: 'Revenue', value: `KES ${stats.totalRevenue.toLocaleString()}` },
+    { label: 'Successful', value: String(stats.successfulTransactions) },
+    { label: 'Pending', value: String(stats.pendingTransactions) },
+    { label: 'Failed', value: String(stats.failedTransactions) },
+    { label: 'Customers', value: String(stats.uniqueCustomers) },
+    { label: 'Success rate', value: `${stats.successRate}%` },
   ] : [];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-[#061528]">Dashboard</h1>
-        <p className="text-[#213B52]">Overview of payment activity.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="text-xl font-bold text-[#061528]">Dashboard</h1><p className="text-[#213B52]">Overview of payment activity.</p></div>
+        <div className="flex gap-2">
+          <Input label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
       </div>
       {error && <p className="text-sm text-[#EF4444]">{error}</p>}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2"><CardHeader title="Revenue trend" subtitle="Successful payments over time." /><LineChart points={series} /></Card>
+        <Card><CardHeader title="Status distribution" /><DonutChart slices={distribution} /></Card>
+        <Card className="lg:col-span-3"><CardHeader title="Transaction volumes" subtitle="Attempts per period." /><BarChart points={series} /></Card>
+      </div>
       {loading ? <p className="text-sm text-[#213B52]">Loading...</p> : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {statCards.map((stat) => (

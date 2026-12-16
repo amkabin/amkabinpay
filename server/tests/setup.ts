@@ -1,7 +1,7 @@
 ﻿import { execSync } from 'node:child_process';
 
 process.env.NODE_ENV = 'test';
-process.env.DATABASE_URL = process.env.DATABASE_URL_TEST || process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/amkabin_pay_test?schema=public';
+process.env.DATABASE_URL = process.env.DATABASE_URL_TEST || 'postgresql://postgres:postgres@localhost:5432/amkabin_pay_test?schema=public';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret-test-secret-test-secret-123';
 process.env.ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@test.local';
 process.env.ADMIN_INITIAL_PASSWORD = process.env.ADMIN_INITIAL_PASSWORD || 'TestPass12345';

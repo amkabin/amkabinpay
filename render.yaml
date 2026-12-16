@@ -1,0 +1,78 @@
+# Render deployment blueprint for Amkabin Pay.
+# Creates: backend web service (Express), frontend static site (Vite),
+# and a managed PostgreSQL database on Render.
+#
+# After applying this blueprint, set the following env vars in the Render
+# dashboard for the amkabin-pay-api service (values marked "set manually"):
+#   DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, DARAJA_PASSKEY,
+#   DARAJA_CALLBACK_URL, SESSION_SECRET, ADMIN_EMAIL, ADMIN_INITIAL_PASSWORD
+#
+# Set VITE_API_URL on the amkabin-pay-web static site to the backend URL.
+#
+# Then open the Render shell for the API service and run:
+#   npx tsx prisma/seed.ts
+# to provision the initial administrator.
+
+services:
+  - type: web
+    name: amkabin-pay-api
+    env: node
+    rootDir: .
+    buildCommand: npm install && npx prisma generate && npm --workspace server run build
+    startCommand: npx prisma migrate deploy && npm --workspace server run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: amkabin-pay-db
+          property: connectionString
+      - key: FRONTEND_URL
+        sync: false
+      - key: BACKEND_URL
+        sync: false
+      - key: DARAJA_ENVIRONMENT
+        value: sandbox
+      - key: DARAJA_CONSUMER_KEY
+        sync: false
+      - key: DARAJA_CONSUMER_SECRET
+        sync: false
+      - key: DARAJA_SHORTCODE
+        value: 174379
+      - key: DARAJA_PASSKEY
+        sync: false
+      - key: DARAJA_TRANSACTION_TYPE
+        value: CustomerPayBillOnline
+      - key: MAX_PAYMENT_AMOUNT
+        value: 250000
+      - key: DARAJA_CALLBACK_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false
+      - key: COMPANY_NAME
+        value: Amkabin Technologies Ltd.
+      - key: COMPANY_EMAIL
+        value: support@amkabintech.co.ke
+      - key: COMPANY_PHONE
+        value: +254 700 000 000
+      - key: COMPANY_ADDRESS
+        value: Nairobi, Kenya
+
+  - type: static
+    name: amkabin-pay-web
+    rootDir: .
+    buildCommand: npm install && npm --workspace client run build
+    staticPublishPath: client/dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+
+databases:
+  - name: amkabin-pay-db
+    plan: free
+    region: frankfurt

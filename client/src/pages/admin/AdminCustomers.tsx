@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button';
 import { api } from '../../lib/api';
 import type { ApiEnvelope } from '../../lib/api';
 
-interface CustomerRow { id: string; fullName: string; phoneNumber: string; createdAt: string; _count?: { transactions: number } }
+interface CustomerRow { id: string; phoneNumber: string; createdAt: string; successfulPayments: number; totalPaid: number; lastPaymentDate: string | null }
 
 export function AdminCustomers() {
   const [customers, setCustomers] = React.useState<CustomerRow[]>([]);
@@ -27,14 +27,14 @@ export function AdminCustomers() {
         <CardHeader title="Customer List" subtitle={`${customers.length} shown`} />
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead><tr className="border-b border-[#213B52]/20 text-xs font-medium text-[#213B52]"><th className="pb-3">Name</th><th className="pb-3">Phone</th><th className="pb-3">Transactions</th><th className="pb-3">Joined</th></tr></thead>
+            <thead><tr className="border-b border-[#213B52]/20 text-xs font-medium text-[#213B52]"><th className="pb-3">Phone</th><th className="pb-3">Successful payments</th><th className="pb-3">Total paid</th><th className="pb-3">Last payment</th></tr></thead>
             <tbody>
               {customers.map((c) => (
                 <tr key={c.id} className="border-b border-[#213B52]/10">
-                  <td className="py-3">{c.fullName}</td>
                   <td className="py-3 font-mono">{c.phoneNumber}</td>
-                  <td className="py-3">{c._count?.transactions ?? 0}</td>
-                  <td className="py-3 text-xs">{new Date(c.createdAt).toLocaleDateString()}</td>
+                  <td className="py-3">{c.successfulPayments}</td>
+                  <td className="py-3">{new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(c.totalPaid)}</td>
+                  <td className="py-3 text-xs">{c.lastPaymentDate ? new Date(c.lastPaymentDate).toLocaleDateString() : '—'}</td>
                 </tr>
               ))}
               {customers.length === 0 && <tr><td colSpan={4} className="py-6 text-center text-[#213B52]">No customers found.</td></tr>}

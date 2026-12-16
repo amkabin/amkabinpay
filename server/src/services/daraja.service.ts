@@ -1,6 +1,8 @@
 ﻿import { env, daraja } from '../config/env.js';
 import { stkPassword, darajaTimestamp, parseDarajaDate } from '../lib/daraja-time.js';
 import { badRequest, badGateway } from '../lib/errors.js';
+import { parseBody } from '../lib/http.js';
+import { mpesaCallbackSchema } from '../lib/validation.js';
 
 interface DarajaToken { access_token: string; expires_in: string; }
 let cachedToken: { value: string; expiresAt: number } | null = null;
@@ -81,34 +83,41 @@ export async function queryStkStatus(checkoutRequestId: string): Promise<StkQuer
   return body;
 }
 
-export interface ParsedCallback { checkoutRequestId: string; merchantRequestId: string; resultCode: number; resultDescription: string; amount?: number; mpesaReceiptNumber?: string; transactionDate?: Date; phoneNumber?: string; }
+export interface ParsedCallback {
+  checkoutRequestId: string;
+  merchantRequestId: string;
+  resultCode: number;
+  resultDescription: string;
+  amount?: number;
+  mpesaReceiptNumber?: string;
+  transactionDate?: Date;
+  phoneNumber?: string;
+  raw: unknown;
+}
 
 export function parseMpesaCallback(payload: unknown): ParsedCallback {
-  const body = payload as { Body?: { stkCallback?: Record<string, unknown> } };
-  const stk = body?.Body?.stkCallback;
-  if (!stk) throw badRequest('Invalid M-Pesa callback payload.');
-  const checkoutRequestId = String(stk.CheckoutRequestID ?? '');
-  const merchantRequestId = String(stk.MerchantRequestID ?? '');
-  const resultCode = Number(stk.ResultCode ?? -1);
-  const resultDescription = String(stk.ResultDesc ?? stk.ResultDescription ?? '');
-  let amount: number | undefined;
-  let mpesaReceiptNumber: string | undefined;
-  let transactionDateRaw: string | undefined;
-  let phoneNumber: string | undefined;
-  const metadata = (stk.CallbackMetadata as { Item?: Array<{ Name: string; Value?: unknown }> } | undefined)?.Item;
-  if (Array.isArray(metadata)) {
-    const get = (name: string) => metadata.find((item) => item.Name === name)?.Value;
-    const amountValue = get('Amount');
-    amount = amountValue === undefined ? undefined : Number(amountValue);
-    const receipt = get('MpesaReceiptNumber');
-    mpesaReceiptNumber = receipt === undefined ? undefined : String(receipt);
-    const txDate = get('TransactionDate');
-    transactionDateRaw = txDate === undefined ? undefined : String(txDate);
-    const phone = get('PhoneNumber');
-    phoneNumber = phone === undefined ? undefined : String(phone);
-  }
-  const transactionDate = transactionDateRaw ? parseDarajaDate(transactionDateRaw) ?? undefined : undefined;
-  return { checkoutRequestId, merchantRequestId, resultCode, resultDescription, amount, mpesaReceiptNumber, transactionDate, phoneNumber };
+  const body = parseBody(mpesaCallbackSchema, payload);
+  const stk = body.Body.stkCallback;
+  const checkoutRequestId = String(stk.CheckoutRequestID);
+  if (!checkoutRequestId) throw badRequest('Missing CheckoutRequestID in callback.');
+  const resultDescription = stk.ResultDesc ?? stk.ResultDescription ?? '';
+  const metadata = stk.CallbackMetadata?.Item ?? [];
+  const get = (name: string) => metadata.find((item) => item.Name === name)?.Value;
+  const amountValue = get('Amount');
+  const receipt = get('MpesaReceiptNumber');
+  const txDate = get('TransactionDate');
+  const phone = get('PhoneNumber');
+  return {
+    checkoutRequestId,
+    merchantRequestId: String(stk.MerchantRequestID ?? ''),
+    resultCode: stk.ResultCode,
+    resultDescription,
+    amount: amountValue === undefined ? undefined : Number(amountValue),
+    mpesaReceiptNumber: receipt === undefined ? undefined : String(receipt),
+    transactionDate: txDate === undefined ? undefined : parseDarajaDate(String(txDate)) ?? undefined,
+    phoneNumber: phone === undefined ? undefined : String(phone),
+    raw: body,
+  };
 }
 
 export function isCallbackSuccess(resultCode: number): boolean { return resultCode === 0; }

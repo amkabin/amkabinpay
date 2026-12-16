@@ -8,6 +8,8 @@ export interface Transaction {
   amount: number | string;
   description: string;
   accountReference: string;
+  confirmedAmount?: string | number | null;
+  completedAt?: string | null;
   status: string;
   resultCode?: number | null;
   resultDescription?: string | null;
@@ -39,8 +41,8 @@ async function parseResponse<T>(response: Response): Promise<T> {
   }
   return payload as T;
 }
-export const api = createClient();
-export function createClient(baseUrl = '/api'): ApiClient {
+export const api = createClient(import.meta.env.VITE_API_URL ?? '/api');
+export function createClient(baseUrl = import.meta.env.VITE_API_URL ?? '/api'): ApiClient {
   let csrfToken: string | null = null;
   const getCsrf = async () => {
     if (csrfToken) return csrfToken;

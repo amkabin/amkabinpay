@@ -41,6 +41,7 @@ Fill in real values. Required:
 - `ADMIN_EMAIL`
 - `ADMIN_INITIAL_PASSWORD`
 - Daraja values (`DARAJA_*`) for real STK Push
+- `MAX_PAYMENT_AMOUNT` (optional, defaults to `250000`; Daraja ceiling)
 
 `DARAJA_CALLBACK_URL` must be a public HTTPS URL ending with `/api/callbacks/mpesa` for Safaricom callbacks.
 
@@ -81,8 +82,11 @@ npm run db:seed      # seed admin
 ## Payment Notes
 
 - Accepted STK Push requests are stored as `PENDING` until Safaricom confirms via callback/STK query result.
-- Receipt numbers are generated internally; M-Pesa receipt numbers are stored only from Daraja callback/query data.
-- Money is stored as PostgreSQL decimal (`Decimal(12,2)`) and validated as whole KES amounts (1..250000).
+- Payment references come from a PostgreSQL atomic counter; M-Pesa receipt numbers are stored only from Daraja data.
+- Repeating the same `idempotencyKey` returns the original transaction; reusing it with different phone/amount is rejected.
+- Success callbacks are verified with STK Query before a transaction becomes `SUCCESS`. A transient query failure is retried on the next callback.
+- Receipts and the `PAID` stamp exist only for `SUCCESS` transactions with an M-Pesa receipt number.
+- Money is stored as PostgreSQL decimal (`Decimal(12,2)`) and validated as whole KES amounts up to `MAX_PAYMENT_AMOUNT`.
 - Do not commit `.env` or secrets.
 
 ## Verification
@@ -97,3 +101,89 @@ npm run build
 ```
 
 Live Daraja end-to-end testing also requires valid Daraja credentials, a reachable public callback URL, and a running PostgreSQL database.
+
+## Production Deployment (Free Tier)
+
+Recommended stack: **Render** (backend web service + frontend static site) + **Neon** (free PostgreSQL). All provide public HTTPS and are commercially usable on free tiers.
+
+### 1. Database (Neon)
+
+1. Create a free project at [Neon](https://neon.tech).
+2. Copy the production connection string (`DATABASE_URL`).
+3. Add it as `DATABASE_URL` in the Render backend service env vars.
+
+### 2. Backend (Render Web Service)
+
+1. Connect your GitHub repository to Render.
+2. Create a **Web Service** with:
+   - Build command: `npm install && npx prisma generate && npm --workspace server run build`
+   - Start command: `npx prisma migrate deploy && npm --workspace server run start`
+   - Health check path: `/health`
+   - Runtime: Node
+3. Set these env vars (values you must supply):
+
+| Variable | Value | Notes |
+|---|---|---|
+| `NODE_ENV` | `production` | |
+| `DATABASE_URL` | `<neon connection string>` | From Neon |
+| `FRONTEND_URL` | `https://<frontend>.onrender.com` | Your frontend URL |
+| `BACKEND_URL` | `https://<backend>.onrender.com` | Your backend URL |
+| `DARAJA_ENVIRONMENT` | `sandbox` | |
+| `DARAJA_CONSUMER_KEY` | `<from Safaricom>` | **Required** — see below |
+| `DARAJA_CONSUMER_SECRET` | `<from Safaricom>` | **Required** — see below |
+| `DARAJA_SHORTCODE` | `174379` | Sandbox shortcode |
+| `DARAJA_PASSKEY` | `<from Safaricom>` | Sandbox passkey |
+| `DARAJA_TRANSACTION_TYPE` | `CustomerPayBillOnline` | |
+| `MAX_PAYMENT_AMOUNT` | `250000` | Daraja ceiling |
+| `DARAJA_CALLBACK_URL` | `https://<backend>.onrender.com/api/callbacks/mpesa` | Must be public HTTPS |
+| `SESSION_SECRET` | `<32+ random chars>` | `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `ADMIN_EMAIL` | `<your email>` | Initial admin login |
+| `ADMIN_INITIAL_PASSWORD` | `<12+ chars>` | Initial admin password |
+| `COMPANY_NAME` | `Amkabin Technologies Ltd.` | |
+| `COMPANY_EMAIL` | `support@amkabintech.co.ke` | |
+| `COMPANY_PHONE` | `+254 700 000 000` | |
+| `COMPANY_ADDRESS` | `Nairobi, Kenya` | |
+
+### 3. Frontend (Render Static Site)
+
+1. Create a **Static Site** connected to the same repository.
+2. Build command: `npm install && npm --workspace client run build`
+3. Publish directory: `client/dist`
+4. Set env var:
+   - `VITE_API_URL` = `https://<backend>.onrender.com/api`
+
+### 4. Callback URL
+
+Once the backend is live, set `DARAJA_CALLBACK_URL` to:
+`https://<backend>.onrender.com/api/callbacks/mpesa`
+
+This is the endpoint Safaricom calls for M-Pesa STK Push callbacks. It is publicly reachable, idempotent, and verifies results via STK Query.
+
+### 5. Initial Administrator
+
+After the backend deploys and migrations run, open the Render shell for the API service and run:
+
+```bash
+npx tsx prisma/seed.ts
+```
+
+This creates the admin account from `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD`. No public admin registration exists — the admin must be provisioned this way.
+
+### 6. Daraja Credentials (still needed)
+
+Sandbox credentials provided so far:
+- Shortcode: `174379`
+- Passkey: configured in local `.env` (not committed)
+
+Still **missing** (do not fabricate, do not commit):
+- `DARAJA_CONSUMER_KEY`
+- `DARAJA_CONSUMER_SECRET`
+
+Enter these in the Render backend service env vars, then redeploy. Sandbox STK Push testing can only be performed after they are configured.
+
+## Free-Tier Notes
+
+- Render free web services spin down after ~15 minutes of inactivity. The first request after spin-down is slow; Daraja callbacks may be retried by Safaricom.
+- Neon free databases auto-suspend after inactivity and resume on connection.
+- Production payments require Safaricom approval and production Daraja credentials.
+

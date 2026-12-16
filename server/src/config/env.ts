@@ -13,6 +13,7 @@ const envSchema = z.object({
   DARAJA_SHORTCODE: z.string().default(''),
   DARAJA_PASSKEY: z.string().default(''),
   DARAJA_TRANSACTION_TYPE: z.enum(['CustomerPayBillOnline', 'CustomerBuyGoodsOnline']).default('CustomerPayBillOnline'),
+  MAX_PAYMENT_AMOUNT: z.coerce.number().int().positive().max(250_000).default(250_000),
   DARAJA_CALLBACK_URL: z.string().default(''),
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),
   ADMIN_EMAIL: z.string().email(),

@@ -1,49 +1,6 @@
-﻿import { prisma } from '../lib/prisma.js';
-import { toNumber } from '../lib/http.js';
-
-export async function getDashboardStats() {
-  const [totalTransactions, totalAmount, successCount, failedCount, pendingCount, recentTransactions] = await prisma.$transaction([
-    prisma.transaction.count(),
-    prisma.transaction.aggregate({ where: { status: 'SUCCESS' }, _sum: { amount: true } }),
-    prisma.transaction.count({ where: { status: 'SUCCESS' } }),
-    prisma.transaction.count({ where: { status: 'FAILED' } }),
-    prisma.transaction.count({ where: { status: { in: ['PENDING', 'PROCESSING'] } } }),
-    prisma.transaction.findMany({ orderBy: { createdAt: 'desc' }, take: 10, include: { customer: true, receipt: true } }),
-  ]);
-
-  return {
-    totalTransactions,
-    totalAmount: toNumber(totalAmount._sum.amount) || 0,
-    successCount,
-    failedCount,
-    pendingCount,
-    recentTransactions,
-  };
-}
-
-export async function listTransactions(cursor?: string, take = 20) {
-  return prisma.transaction.findMany({
-    orderBy: { createdAt: 'desc' },
-    take,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    include: { customer: true, receipt: true },
-  });
-}
-
-export async function listCustomers(cursor?: string, take = 20) {
-  return prisma.customer.findMany({
-    orderBy: { createdAt: 'desc' },
-    take,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    include: { _count: { select: { transactions: true } } },
-  });
-}
-
-export async function getSettings() {
-  const settings = await prisma.setting.findMany();
-  return Object.fromEntries(settings.map((s) => [s.key, s.value]));
-}
-
-export async function updateSetting(key: string, value: string) {
-  return prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
-}
+﻿export { getDashboardStats, rangeWhere, type DateRange } from './admin.analytics.js';
+export { getRevenueSeries, getStatusDistribution } from './admin.analytics.series.js';
+export { listTransactions, type TransactionQuery } from './admin.transactions.js';
+export { listCustomers } from './admin.customers.js';
+export { getSettings, updateCompanySetting } from './admin.settings.js';
+export { audit, listAuditLogs } from './audit.service.js';

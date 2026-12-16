@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Card, CardHeader } from '../../components/ui/card';
 import { Alert } from '../../components/ui/alert';
+import { normalizeKenyanPhone } from '../../lib/phone';
 
 export function Home() {
   const navigate = useNavigate();
@@ -13,12 +14,11 @@ export function Home() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const digits = phone.replace(/[\s-]/g, '');
-    if (!/^(?:0|\+?254)?([17]\d{8})$/.test(digits)) {
-      setError('Enter a valid Kenyan phone number (e.g. 0712345678).');
+    const normalized = normalizeKenyanPhone(phone);
+    if (!normalized) {
+      setError('Enter a valid Safaricom number: 07XXXXXXXX, 01XXXXXXXX or 2547XXXXXXXX.');
       return;
     }
-    const normalized = digits.startsWith('0') ? `254${digits.slice(1)}` : digits.startsWith('+') ? digits.slice(1) : digits.startsWith('254') ? digits : `254${digits}`;
     navigate('/payment-details', { state: { phone: normalized } });
   };
 
@@ -33,7 +33,7 @@ export function Home() {
         <CardHeader title="Phone Number" subtitle="You will confirm the payment on your phone." />
         {error && <Alert variant="error" className="mb-4">{error}</Alert>}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Input label="Phone number" placeholder="0712345678" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" required />
+          <Input label="Safaricom phone number" placeholder="0712345678" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" required />
           <Button type="submit" variant="primary" className="w-full">Continue</Button>
         </form>
       </Card>
