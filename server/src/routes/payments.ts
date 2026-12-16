@@ -4,17 +4,11 @@ import { startPayment, getTransaction, pollTransactionStatus } from '../services
 import { parsePaymentBody } from '../lib/validation.js';
 
 const router = express.Router();
+router.use(express.json());
 
 router.post('/', async (req: Request, res: Response) => {
-  let input: { phoneNumber: string; amount: number; idempotencyKey?: string };
   try {
-    input = parsePaymentBody(req.body);
-  } catch {
-    // Express body parser may not have run; try manual JSON parse.
-    const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
-    input = parsePaymentBody(JSON.parse(raw));
-  }
-  try {
+    const input = parsePaymentBody(req.body);
     const result = await startPayment(input);
     res.json({ success: true, data: result });
   } catch (error) {
