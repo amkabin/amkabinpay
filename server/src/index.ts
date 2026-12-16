@@ -39,15 +39,18 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(express.json({ limit: '1mb' }));
+app.use(express.raw({ type: '*/*' }));
 
-// Express 5's body-parser throws SyntaxError on invalid JSON. Catch it
-// here and return a clear 400 instead of a 500 INTERNAL_ERROR.
-app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
-  if (err instanceof SyntaxError && 'body' in err) {
-    return res.status(400).json({ success: false, error: { code: 'BAD_REQUEST', message: 'Invalid JSON body.' } });
+// Parse JSON bodies manually from raw buffer.
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  if (Buffer.isBuffer(req.body)) {
+    try {
+      req.body = req.body.toString('utf-8') ? JSON.parse(req.body.toString('utf-8')) : {};
+    } catch {
+      req.body = {};
+    }
   }
-  next(err);
+  next();
 });
 
 // Rate limits.
