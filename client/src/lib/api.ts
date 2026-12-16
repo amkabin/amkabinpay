@@ -29,6 +29,14 @@ async function parseResponse<T>(response: Response): Promise<T> {
   const contentType = response.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    const text = await response.text().catch(() => '');
+    const isHtml = /<html/i.test(text);
+    if (isHtml) {
+      throw new Error(
+        'API returned HTML instead of JSON. VITE_API_URL may not be set on the frontend. ' +
+        'Set it to https://amkabinpay.onrender.com/api in your Render static site environment variables.',
+      );
+    }
     throw new Error(`Expected JSON response but received ${contentType || 'no content-type'}.`);
   }
   const payload = (await response.json()) as ApiEnvelope<unknown>;
