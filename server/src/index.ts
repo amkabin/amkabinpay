@@ -39,18 +39,19 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(express.json({ limit: '1mb' }));
+app.use(express.text({ type: '*/*' }));
 
-// Handle JSON parse errors from body-parser with a clear 400 response.
-app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
-  if (
-    err instanceof SyntaxError &&
-    (err as { status?: number; body?: unknown }).status === 400 &&
-    'body' in err
-  ) {
-    return res.status(400).json({ success: false, error: { code: 'BAD_REQUEST', message: 'Invalid JSON body.' } });
+// Parse JSON bodies manually so we control error handling instead of
+// relying on Express 5's body-parser which throws opaque SyntaxErrors.
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  if (req.is('application/json') && typeof req.body === 'string' && req.body.trim()) {
+    try {
+      req.body = JSON.parse(req.body);
+    } catch {
+      // Leave req.body as the raw string; route handlers will return 400.
+    }
   }
-  next(err);
+  next();
 });
 
 // Rate limits.
