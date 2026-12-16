@@ -1,7 +1,5 @@
 import { prisma } from '../lib/prisma.js';
 import { notFound } from '../lib/errors.js';
-import { isTerminal } from './payment.config.js';
-import { reconcileTransaction } from './payment.reconcile.js';
 
 const include = { customer: true, receipt: true } as const;
 
@@ -17,10 +15,14 @@ export async function getTransactionByReference(reference: string) {
   return transaction;
 }
 
+/**
+ * Return the local transaction status without calling STK Query.
+ *
+ * The callback is the source of truth for payment confirmation. Calling
+ * STK Query on every poll can prematurely mark a transaction FAILED before
+ * the customer has time to enter their M-Pesa PIN. STK Query is only used
+ * for admin-initiated reconciliation after a sufficient delay.
+ */
 export async function pollTransactionStatus(transactionId: string) {
-  const transaction = await getTransaction(transactionId);
-  if (isTerminal(transaction.status) || !transaction.checkoutRequestId) return transaction;
-  if (transaction.lastQueriedAt && Date.now() - transaction.lastQueriedAt.getTime() < 15_000) return transaction;
-  await reconcileTransaction(transaction.id, true);
   return getTransaction(transactionId);
 }

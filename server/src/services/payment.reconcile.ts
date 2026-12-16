@@ -1,7 +1,6 @@
-import type { TransactionStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { queryStkStatus } from './daraja.service.js';
-import { isTerminal, mapResultCode } from './payment.config.js';
+import { isTerminal } from './payment.config.js';
 
 const MIN_AGE_MS = 60_000;
 const QUERY_THROTTLE_MS = 15_000;
@@ -24,12 +23,23 @@ export async function reconcileTransaction(transactionId: string, force = false)
       }).catch(() => undefined);
       return null;
     }
-    const status: TransactionStatus = mapResultCode(code);
-    const updated = await prisma.transaction.update({
-      where: { id: transaction.id, status: { in: ['PENDING', 'PROCESSING'] } },
-      data: { status, resultCode: code, resultDescription: result.ResultDesc ?? result.ResponseDescription ?? null, completedAt: new Date() },
-    });
-    return updated;
+    // Only explicit terminal codes from Daraja transition the transaction.
+    // Unknown codes mean the transaction is still being processed—leave it pending.
+    if (code === 1032) {
+      const updated = await prisma.transaction.update({
+        where: { id: transaction.id, status: { in: ['PENDING', 'PROCESSING'] } },
+        data: { status: 'CANCELLED', resultCode: code, resultDescription: result.ResultDesc ?? result.ResponseDescription ?? null, completedAt: new Date() },
+      });
+      return updated;
+    }
+    if (code === 1037) {
+      const updated = await prisma.transaction.update({
+        where: { id: transaction.id, status: { in: ['PENDING', 'PROCESSING'] } },
+        data: { status: 'TIMEOUT', resultCode: code, resultDescription: result.ResultDesc ?? result.ResponseDescription ?? null, completedAt: new Date() },
+      });
+      return updated;
+    }
+    return null;
   } catch {
     return null;
   }
