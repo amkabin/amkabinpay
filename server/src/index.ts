@@ -41,6 +41,18 @@ app.use(
 app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
 
+// Handle JSON parse errors from body-parser with a clear 400 response.
+app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (
+    err instanceof SyntaxError &&
+    (err as { status?: number; body?: unknown }).status === 400 &&
+    'body' in err
+  ) {
+    return res.status(400).json({ success: false, error: { code: 'BAD_REQUEST', message: 'Invalid JSON body.' } });
+  }
+  next(err);
+});
+
 // Rate limits.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -79,7 +91,11 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   }
 
   const message =
-    err instanceof Error ? err.message : 'Something went wrong.';
+    env.NODE_ENV === 'production'
+      ? 'Something went wrong.'
+      : err instanceof Error
+        ? err.message
+        : 'Something went wrong.';
 
   return res.status(500).json({
     success: false,

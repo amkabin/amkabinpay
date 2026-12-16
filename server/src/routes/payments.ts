@@ -6,21 +6,9 @@ import { parsePaymentBody } from '../lib/validation.js';
 const router = express.Router();
 
 router.post('/', async (req: Request, res: Response) => {
-  try {
-    const input = parsePaymentBody(req.body);
-    const result = await startPayment(input);
-    res.json({ success: true, data: result });
-  } catch (error) {
-    const err = error as Error & { code?: string; details?: unknown };
-    res.status(500).json({
-      success: false,
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: err.message,
-        details: err.details,
-      },
-    });
-  }
+  const input = parsePaymentBody(req.body);
+  const result = await startPayment(input);
+  res.json({ success: true, data: result });
 });
 
 function paramString(value: string | string[] | undefined): string {

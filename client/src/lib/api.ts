@@ -29,7 +29,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
   const contentType = response.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    return undefined as T;
+    throw new Error(`Expected JSON response but received ${contentType || 'no content-type'}.`);
   }
   const payload = (await response.json()) as ApiEnvelope<unknown>;
   if (!response.ok || payload.success === false) {
