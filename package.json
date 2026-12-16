@@ -2,24 +2,27 @@
   "name": "amkabin-pay",
   "version": "1.0.0",
   "private": true,
-  "description": "Amkabin Pay — M-Pesa payment platform with a customer checkout and administrative dashboard.",
+  "description": "Amkabin Pay — M-Pesa payment platform with separate customer and admin frontends.",
   "workspaces": [
-    "client",
-    "server"
+    "apps/customer",
+    "apps/admin",
+    "apps/server"
   ],
   "scripts": {
-    "dev": "concurrently -n api,web -c cyan,blue \"npm run dev:server\" \"npm run dev:client\"",
-    "dev:server": "npm --workspace server run dev",
-    "dev:client": "npm --workspace client run dev",
-    "build": "npm run build:server && npm run build:client",
-    "build:server": "npm --workspace server run build",
-    "build:client": "npm --workspace client run build",
-    "typecheck": "npm --workspace server run typecheck && npm --workspace client run typecheck",
-    "lint": "eslint .",
-    "test": "npm --workspace server run test && npm --workspace client run test",
-    "db:migrate": "npm --workspace server run db:migrate",
-    "db:seed": "npm --workspace server run seed",
-    "db:test:setup": "npm --workspace server run db:test:setup"
+    "dev": "concurrently -n api,customer,admin -c cyan,blue \"npm run dev:server\" \"npm run dev:customer\" \"npm run dev:admin\"",
+    "dev:server": "npm --workspace apps/server run dev",
+    "dev:customer": "npm --workspace apps/customer run dev",
+    "dev:admin": "npm --workspace apps/admin run dev",
+    "build": "npm run build:server && npm run build:customer && npm run build:admin",
+    "build:server": "npm --workspace apps/server run build",
+    "build:customer": "npm --workspace apps/customer run build",
+    "build:admin": "npm --workspace apps/admin run build",
+    "typecheck": "npm --workspace apps/server run typecheck && npm --workspace apps/customer run typecheck && npm --workspace apps/admin run typecheck",
+    "lint": "eslint apps/",
+    "test": "npm --workspace apps/server run test",
+    "db:migrate": "npm --workspace apps/server run db:migrate",
+    "db:seed": "npm --workspace apps/server run db:seed",
+    "db:deploy": "npm --workspace apps/server run db:deploy"
   },
   "devDependencies": {
     "@eslint/js": "^9.28.0",
@@ -31,8 +34,5 @@
   },
   "engines": {
     "node": ">=20"
-  },
-  "prisma": {
-    "schema": "server/prisma/schema.prisma"
   }
 }

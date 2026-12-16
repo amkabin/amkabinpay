@@ -1,13 +1,15 @@
 # Render deployment blueprint for Amkabin Pay.
-# Creates: backend web service (Express), frontend static site (Vite),
-# and a managed PostgreSQL database on Render.
+# Creates: backend web service (Express), customer static site (Vite),
+# admin static site (Vite), and a managed PostgreSQL database on Render.
 #
 # After applying this blueprint, set the following env vars in the Render
 # dashboard for the amkabin-pay-api service (values marked "set manually"):
 #   DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, DARAJA_PASSKEY,
-#   DARAJA_CALLBACK_URL, SESSION_SECRET, ADMIN_EMAIL, ADMIN_INITIAL_PASSWORD
+#   DARAJA_CALLBACK_URL, SESSION_SECRET, ADMIN_EMAIL, ADMIN_INITIAL_PASSWORD,
+#   ADMIN_URL, FRONTEND_URL, BACKEND_URL
 #
-# Set VITE_API_URL on the amkabin-pay-web static site to the backend URL.
+# Set VITE_API_URL on both customer and admin static sites to the backend URL:
+#   https://amkabinpay.onrender.com/api
 #
 # Then open the Render shell for the API service and run:
 #   npx tsx prisma/seed.ts
@@ -17,9 +19,9 @@ services:
   - type: web
     name: amkabin-pay-api
     env: node
-    rootDir: .
-    buildCommand: npm install --include=dev && npx prisma generate && npm --workspace server run build
-    startCommand: npx prisma migrate deploy && npm --workspace server run start
+    rootDir: apps/server
+    buildCommand: npm install --include=dev && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm run start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -31,6 +33,8 @@ services:
       - key: FRONTEND_URL
         sync: false
       - key: BACKEND_URL
+        sync: false
+      - key: ADMIN_URL
         sync: false
       - key: DARAJA_ENVIRONMENT
         value: sandbox
@@ -64,10 +68,19 @@ services:
         value: Nairobi, Kenya
 
   - type: static
-    name: amkabin-pay-web
-    rootDir: .
-    buildCommand: npm install && npm --workspace client run build
-    staticPublishPath: client/dist
+    name: amkabin-pay-customer
+    rootDir: apps/customer
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+
+  - type: static
+    name: amkabin-pay-admin
+    rootDir: apps/admin
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
     envVars:
       - key: VITE_API_URL
         sync: false

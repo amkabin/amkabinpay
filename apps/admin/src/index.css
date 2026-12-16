@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --navy: 6 21 40;
+    --secondary: 33 59 82;
+    --cyan: 6 203 246;
+    --workspace: 244 248 251;
+  }
+
+  body {
+    @apply bg-[#F4F8FB] text-[#061528];
+  }
+}
