@@ -26,6 +26,7 @@ export interface ApiClient {
   put: <T = unknown>(path: string, body?: unknown, init?: RequestInit) => Promise<T>;
   patch: <T = unknown>(path: string, body?: unknown, init?: RequestInit) => Promise<T>;
   del: <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
+  exportBlob: (path: string, body?: unknown) => Promise<Blob>;
 }
 
 async function parseResponse<T>(response: Response): Promise<T> {
@@ -66,7 +67,16 @@ export function createClient(baseUrl = import.meta.env.VITE_API_URL ?? '/api'): 
     if (response.status === 401) csrfToken = null;
     return parseResponse<T>(response);
   };
+  const exportBlob = async (path: string, body?: unknown): Promise<Blob> => {
+    const token = await getCsrf();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['X-CSRF-Token'] = token;
+    const response = await fetch(`${baseUrl}${path}`, { method: 'POST', headers, credentials: 'include', body: JSON.stringify(body ?? {}) });
+    if (!response.ok) throw new Error('Export failed.');
+    return response.blob();
+  };
   return {
+    exportBlob,
     get: <T = unknown>(path: string, init?: RequestInit) => request<T>('GET', path, undefined, init),
     post: <T = unknown>(path: string, body?: unknown, init?: RequestInit) => request<T>('POST', path, body, init),
     put: <T = unknown>(path: string, body?: unknown, init?: RequestInit) => request<T>('PUT', path, body, init),

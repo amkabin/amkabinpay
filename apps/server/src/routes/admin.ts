@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { requireAdminAuth, requireCsrf } from '../middleware/auth.js';
 import {
   getDashboardStats, getRevenueSeries, getStatusDistribution,
-  listTransactions, listCustomers, getSettings, updateCompanySetting,
+  listTransactions, listCustomers, getCustomerTransactions, getSettings, updateCompanySetting,
   audit, listAuditLogs,
 } from '../services/admin.service.js';
 import { getTransaction } from '../services/payment.service.js';
@@ -94,7 +94,15 @@ router.post('/transactions/export', async (req: Request, res: Response) => {
 router.get('/customers', async (req: Request, res: Response) => {
   const page = Number(req.query.page) || 1;
   const pageSize = Number(req.query.pageSize) || 20;
-  res.json({ success: true, data: await listCustomers(page, pageSize) });
+  const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 100) : undefined;
+  res.json({ success: true, data: await listCustomers(page, pageSize, search) });
+});
+
+router.get('/customers/:id/transactions', async (req: Request, res: Response) => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] ?? '' : req.params.id;
+  const page = Number(req.query.page) || 1;
+  const pageSize = Number(req.query.pageSize) || 20;
+  res.json({ success: true, data: await getCustomerTransactions(id, page, pageSize) });
 });
 
 router.get('/settings', async (_req: Request, res: Response) => {

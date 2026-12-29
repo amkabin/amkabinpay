@@ -1,11 +1,16 @@
 import { prisma } from '../lib/prisma.js';
 import { toNumber } from '../lib/http.js';
+import { notFound } from '../lib/errors.js';
 
-export async function listCustomers(page = 1, pageSize = 20) {
+export async function listCustomers(page = 1, pageSize = 20, search?: string) {
+  const safePage = Math.max(1, Math.floor(page) || 1);
+  const safeSize = Math.min(100, Math.max(1, Math.floor(pageSize) || 20));
+  const where = search?.trim() ? { phoneNumber: { contains: search.trim() } } : {};
   const [customers, total] = await prisma.$transaction([
     prisma.customer.findMany({
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      where,
+      skip: (safePage - 1) * safeSize,
+      take: safeSize,
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -16,7 +21,7 @@ export async function listCustomers(page = 1, pageSize = 20) {
         },
       },
     }),
-    prisma.customer.count(),
+    prisma.customer.count({ where }),
   ]);
   return {
     customers: customers.map((customer) => {
@@ -33,8 +38,26 @@ export async function listCustomers(page = 1, pageSize = 20) {
       };
     }),
     total,
-    page,
-    pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    page: safePage,
+    pageSize: safeSize,
+    totalPages: Math.max(1, Math.ceil(total / safeSize)),
   };
+}
+
+export async function getCustomerTransactions(customerId: string, page = 1, pageSize = 20) {
+  const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, phoneNumber: true } });
+  if (!customer) throw notFound('Customer not found.');
+  const safePage = Math.max(1, Math.floor(page) || 1);
+  const safeSize = Math.min(100, Math.max(1, Math.floor(pageSize) || 20));
+  const [transactions, total] = await prisma.$transaction([
+    prisma.transaction.findMany({
+      where: { customerId },
+      orderBy: { createdAt: 'desc' },
+      skip: (safePage - 1) * safeSize,
+      take: safeSize,
+      include: { receipt: true },
+    }),
+    prisma.transaction.count({ where: { customerId } }),
+  ]);
+  return { customer, transactions, total, page: safePage, pageSize: safeSize, totalPages: Math.max(1, Math.ceil(total / safeSize)) };
 }
