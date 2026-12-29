@@ -37,7 +37,7 @@ export function Home() {
           <Button type="submit" variant="primary" className="w-full">Continue</Button>
         </form>
       </Card>
-      <p className="mt-6 text-center text-xs text-[#213B52]">Powered by Safaricom Daraja. Admin <a href={import.meta.env.VITE_ADMIN_URL || '/admin/login'} className="text-[#06CBF6] font-medium hover:underline" target="_blank" rel="noopener noreferrer">sign in</a></p>
+      <p className="mt-6 text-center text-xs text-[#213B52]">Powered by Safaricom Daraja</p>
     </div>
   );
 }

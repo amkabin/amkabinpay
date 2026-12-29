@@ -19,7 +19,7 @@
     "build:admin": "npm --workspace apps/admin run build",
     "typecheck": "npm --workspace apps/server run typecheck && npm --workspace apps/customer run typecheck && npm --workspace apps/admin run typecheck",
     "lint": "eslint apps/",
-    "test": "npm --workspace apps/server run test",
+    "test": "npm --workspace apps/server run test && npm --workspace apps/customer run test",
     "db:migrate": "npm --workspace apps/server run db:migrate",
     "db:seed": "npm --workspace apps/server run db:seed",
     "db:deploy": "npm --workspace apps/server run db:deploy"

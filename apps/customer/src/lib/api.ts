@@ -32,10 +32,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
     const text = await response.text().catch(() => '');
     const isHtml = /<html/i.test(text);
     if (isHtml) {
-      throw new Error(
-        'API returned HTML instead of JSON. VITE_API_URL may not be set on the frontend. ' +
-        'Set it to https://amkabinpay.onrender.com/api in your Render static site environment variables.',
-      );
+      throw new Error('Payment service is unavailable. Please try again shortly.');
     }
     throw new Error(`Expected JSON response but received ${contentType || 'no content-type'}.`);
   }
@@ -51,24 +48,10 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 export const api = createClient(import.meta.env.VITE_API_URL ?? '/api');
 export function createClient(baseUrl = import.meta.env.VITE_API_URL ?? '/api'): ApiClient {
-  let csrfToken: string | null = null;
-  const getCsrf = async () => {
-    if (csrfToken) return csrfToken;
-    const res = await fetch(`${baseUrl}/auth/csrf`, { credentials: 'include' });
-    const payload = (await res.json()) as ApiEnvelope<{ csrfToken: string }>;
-    csrfToken = payload.data?.csrfToken ?? null;
-    return csrfToken;
-  };
   const request = async <T = unknown>(method: string, path: string, body?: unknown, init: RequestInit = {}): Promise<T> => {
     const headers: Record<string, string> = { ...((init.headers as Record<string, string>) ?? {}) };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase())) {
-      // include CSRF for same-origin cookie-auth mutations
-      const token = await getCsrf().catch(() => null);
-      if (token) headers['X-CSRF-Token'] = token;
-    }
-    const response = await fetch(`${baseUrl}${path}`, { ...init, method, headers, credentials: 'include', body: body !== undefined ? JSON.stringify(body) : undefined });
-    if (response.status === 401) csrfToken = null;
+    const response = await fetch(`${baseUrl}${path}`, { ...init, method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
     return parseResponse<T>(response);
   };
   return {
