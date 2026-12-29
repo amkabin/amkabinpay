@@ -9,7 +9,9 @@
 #   ADMIN_URL, FRONTEND_URL, BACKEND_URL
 #
 # Set VITE_API_URL on both customer and admin static sites to the backend URL:
-#   https://amkabinpay.onrender.com/api
+#   https://amkabin-pay-api.onrender.com/api
+# Set ADMIN_URL on the API service to the admin static site URL and FRONTEND_URL
+# to the customer static site URL so the CORS allowlist matches the deployed origins.
 #
 # Then open the Render shell for the API service and run:
 #   npx tsx prisma/seed.ts
@@ -69,18 +71,18 @@ services:
 
   - type: static
     name: amkabin-pay-customer
-    rootDir: apps/customer
-    buildCommand: npm install && npm run build
-    staticPublishPath: dist
+    rootDir: .
+    buildCommand: npm install --include=dev && npm --workspace apps/customer run build
+    staticPublishPath: apps/customer/dist
     envVars:
       - key: VITE_API_URL
         sync: false
 
   - type: static
     name: amkabin-pay-admin
-    rootDir: apps/admin
-    buildCommand: npm install && npm run build
-    staticPublishPath: dist
+    rootDir: .
+    buildCommand: npm install --include=dev && npm --workspace apps/admin run build
+    staticPublishPath: apps/admin/dist
     envVars:
       - key: VITE_API_URL
         sync: false

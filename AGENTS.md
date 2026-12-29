@@ -44,25 +44,26 @@ Check the catalog rather than assuming a skill is absent. If none applies, proce
 
 ## 5. Stack and Layout
 
-- `client/` — React + TypeScript + Vite + Tailwind CSS + React Router + Lucide.
-- `server/` — Node.js + Express + TypeScript + Prisma + PostgreSQL.
+- `apps/customer/` — React + TypeScript + Vite + Tailwind CSS + React Router + Lucide (customer checkout only).
+- `apps/admin/` — separate React + TypeScript + Vite + Tailwind CSS admin application.
+- `apps/server/` — Node.js + Express + TypeScript + Prisma + PostgreSQL.
 - npm workspaces; no alternate package manager without explicit approval.
-- Brand assets: `client/src/assets/brand/`. The official Amkabin logo must be supplied there and used unmodified; never redraw, recolour, or stretch it. If missing, stop and ask.
-- Secrets live only in `server/.env` / hosting env. `.env` is git-ignored; `.env.example` is committed.
+- Brand assets: `apps/customer/src/assets/brand/` and `apps/admin/src/assets/brand/` (also copied to `public/brand/`). The official Amkabin logo must be used unmodified; never redraw, recolour, or stretch it. If missing, stop and ask.
+- Secrets live only in `apps/server/.env` / hosting env. `.env` is git-ignored; `.env.example` is committed.
 
 | Task | Command |
 |---|---|
 | Install | `npm install` |
-| Dev (both apps) | `npm run dev` |
+| Dev (API + customer + admin) | `npm run dev` |
 | Typecheck | `npm run typecheck` |
 | Lint | `npm run lint` |
-| Tests | `npm test` |
+| Tests (server + customer) | `npm test` |
 | Single test | `npm test -- path/to/file.test.ts` |
-| File typecheck | `npx tsc --noEmit -p server/tsconfig.json` |
+| File typecheck | `npx tsc --noEmit -p apps/server/tsconfig.json` |
 | File lint | `npx eslint path/to/file.ts` |
 | Build | `npm run build` |
-| Migrate | `npx prisma migrate dev` |
-| Generate client | `npx prisma generate` |
+| Migrate | `npm run db:migrate` |
+| Generate client | `npm --workspace apps/server run db:generate` |
 
 Root scripts must exist and do what this table says; update the table if scripts change.
 
