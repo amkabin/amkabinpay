@@ -10,36 +10,42 @@ export interface SeriesPoint {
   successRate: number;
 }
 
+const CHART_HEIGHT = 150;
+const CHART_PAD = { left: 34, right: 16, top: 10, bottom: 20 };
+
+function formatAxisValue(v: number): string {
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
+  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`;
+  return v.toString();
+}
+
 export function LineChart({ points }: { points: SeriesPoint[] }) {
   if (!points.length) return <Empty />;
-  const width = points.length === 1 ? 200 : 600;
-  const height = 160;
-  const pad = 24;
+  const width = points.length === 1 ? 220 : 480;
+  const height = CHART_HEIGHT;
   const max = Math.max(...points.map((p) => p.amount), 1);
+  const plotWidth = width - CHART_PAD.left - CHART_PAD.right;
+  const plotHeight = height - CHART_PAD.top - CHART_PAD.bottom;
   const coords = points.map((p, i) => ({
-    x: pad + (i * (width - pad * 2)) / Math.max(points.length - 1, 1),
-    y: height - pad - (p.amount / max) * (height - pad * 2),
+    x: CHART_PAD.left + (i * plotWidth) / Math.max(points.length - 1, 1),
+    y: height - CHART_PAD.bottom - (p.amount / max) * plotHeight,
     label: p.label,
     amount: p.amount,
   }));
   const path = coords.map((c, i) => `${i ? 'L' : 'M'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
   return (
-    <div className="w-full h-[160px] overflow-hidden">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" role="img" aria-label="Revenue trend" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="lineGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#06CBF6" />
-            <stop offset="100%" stopColor="#06CBF6" stopOpacity="0.5" />
-          </linearGradient>
-        </defs>
-        <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} stroke="#213B52" strokeOpacity="0.15" />
+    <div className="w-full h-[150px]">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" role="img" aria-label="Revenue trend">
+        <line x1={CHART_PAD.left} y1={height - CHART_PAD.bottom} x2={width - CHART_PAD.right} y2={height - CHART_PAD.bottom} stroke="#213B52" strokeOpacity="0.2" />
         <path d={path} fill="none" stroke="#06CBF6" strokeWidth="2" />
         {coords.map((c) => (
           <circle key={c.label} cx={c.x} cy={c.y} r="3" fill="#061528" />
         ))}
-        <text x={pad} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
-        <text x={width - pad} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
-        <text x={pad} y={pad - 6} fontSize="10" fill="#213B52" textAnchor="start">{max.toLocaleString()}</text>
+        {/* Axis labels */}
+        <text x={CHART_PAD.left} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
+        <text x={width - CHART_PAD.right} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
+        <text x={CHART_PAD.left} y={CHART_PAD.top - 4} fontSize="10" fill="#213B52" textAnchor="start">{formatAxisValue(max)}</text>
+        <text x={CHART_PAD.left} y={height - CHART_PAD.bottom - plotHeight / 2} fontSize="10" fill="#213B52" textAnchor="start" dominantBaseline="middle">{formatAxisValue(max / 2)}</text>
       </svg>
     </div>
   );
@@ -47,22 +53,24 @@ export function LineChart({ points }: { points: SeriesPoint[] }) {
 
 export function BarChart({ points }: { points: SeriesPoint[] }) {
   if (!points.length) return <Empty />;
-  const width = points.length === 1 ? 200 : 600;
-  const height = 160;
-  const pad = 24;
+  const width = points.length === 1 ? 220 : 480;
+  const height = CHART_HEIGHT;
   const max = Math.max(...points.map((p) => p.count), 1);
-  const slot = (width - pad * 2) / points.length;
+  const plotWidth = width - CHART_PAD.left - CHART_PAD.right;
+  const plotHeight = height - CHART_PAD.top - CHART_PAD.bottom;
+  const slot = plotWidth / points.length;
   return (
-    <div className="w-full h-[160px] overflow-hidden">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" role="img" aria-label="Transaction volumes" preserveAspectRatio="none">
-        <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} stroke="#213B52" strokeOpacity="0.15" />
+    <div className="w-full h-[150px]">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" role="img" aria-label="Transaction volumes">
+        <line x1={CHART_PAD.left} y1={height - CHART_PAD.bottom} x2={width - CHART_PAD.right} y2={height - CHART_PAD.bottom} stroke="#213B52" strokeOpacity="0.2" />
         {points.map((p, i) => {
-          const barHeight = ((p.count / max) * (height - pad * 2));
-          return <rect key={p.label} x={pad + i * slot + 2} y={height - pad - barHeight} width={Math.max(slot - 4, 1)} height={barHeight} fill="#061528" />;
+          const barHeight = ((p.count / max) * plotHeight);
+          const bx = CHART_PAD.left + i * slot + slot * 0.25;
+          return <rect key={p.label} x={bx} y={height - CHART_PAD.bottom - barHeight} width={slot * 0.5} height={barHeight} fill="#061528" />;
         })}
-        <text x={pad} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
-        <text x={width - pad} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
-        <text x={pad} y={pad - 6} fontSize="10" fill="#213B52" textAnchor="start">{max}</text>
+        <text x={CHART_PAD.left} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
+        <text x={width - CHART_PAD.right} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
+        <text x={CHART_PAD.left} y={CHART_PAD.top - 4} fontSize="10" fill="#213B52" textAnchor="start">{max}</text>
       </svg>
     </div>
   );
@@ -77,20 +85,22 @@ const COLORS: Record<string, string> = {
 export function DonutChart({ slices }: { slices: StatusSlice[] }) {
   const total = slices.reduce((sum, slice) => sum + slice.count, 0);
   if (!total) return <Empty />;
-  const radius = 48;
+  const radius = 44;
+  const centerX = 56;
+  const centerY = 56;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
   return (
     <div className="flex flex-col items-center gap-3">
-      <svg viewBox="0 0 120 120" className="h-32 w-32" role="img" aria-label="Transaction status distribution">
-        <circle cx="60" cy="60" r={radius} fill="none" stroke="#F4F8FB" strokeWidth="10" />
+      <svg viewBox={`0 0 ${centerX * 2} ${centerY * 2}`} className="h-32 w-32" role="img" aria-label="Transaction status distribution">
+        <circle cx={centerX} cy={centerY} r={radius} fill="none" stroke="#F4F8FB" strokeWidth="8" />
         {slices.map((slice) => {
           const length = (slice.count / total) * circumference;
           const element = (
-            <circle key={slice.status} cx="60" cy="60" r={radius} fill="none"
-              stroke={COLORS[slice.status] ?? '#213B52'} strokeWidth="10"
+            <circle key={slice.status} cx={centerX} cy={centerY} r={radius} fill="none"
+              stroke={COLORS[slice.status] ?? '#213B52'} strokeWidth="8"
               strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}
-              transform="rotate(-90 60 60)" />
+              transform="rotate(-90 ${centerX} ${centerY})" />
           );
           offset += length;
           return element;
@@ -133,7 +143,7 @@ export function HorizontalBars({ rows, ariaLabel }: { rows: LabeledValue[]; aria
 export function HourlyChart({ hours }: { hours: Array<{ hour: number; count: number }> }) {
   const max = Math.max(...hours.map((h) => h.count), 1);
   return (
-    <div className="flex items-end gap-0.5 h-36 overflow-hidden">
+    <div className="flex items-end gap-0.5 h-36">
       {hours.map((h) => (
         <div key={h.hour} className="flex-1 flex flex-col items-center gap-1" title={`${String(h.hour).padStart(2, '0')}:00 EAT — ${h.count}`}>
           <div className="w-full bg-[#06CBF6] rounded-t" style={{ height: `${Math.max((h.count / max) * 100, 1)}%` }} />
@@ -146,27 +156,28 @@ export function HourlyChart({ hours }: { hours: Array<{ hour: number; count: num
 
 export function SuccessRateChart({ points }: { points: Array<{ label: string; successRate: number }> }) {
   if (!points.length) return <Empty />;
-  const width = points.length === 1 ? 200 : 600;
-  const height = 140;
-  const pad = 24;
+  const width = points.length === 1 ? 220 : 480;
+  const height = CHART_HEIGHT;
+  const plotWidth = width - CHART_PAD.left - CHART_PAD.right;
+  const plotHeight = height - CHART_PAD.top - CHART_PAD.bottom;
   const coords = points.map((p, i) => ({
-    x: pad + (i * (width - pad * 2)) / Math.max(points.length - 1, 1),
-    y: height - pad - (p.successRate / 100) * (height - pad * 2),
+    x: CHART_PAD.left + (i * plotWidth) / Math.max(points.length - 1, 1),
+    y: height - CHART_PAD.bottom - (p.successRate / 100) * plotHeight,
     label: p.label,
     successRate: p.successRate,
   }));
   const path = coords.map((c, i) => `${i ? 'L' : 'M'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
   return (
-    <div className="w-full h-[140px] overflow-hidden">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" role="img" aria-label="Payment success rate trend" preserveAspectRatio="none">
-        <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} stroke="#213B52" strokeOpacity="0.15" />
+    <div className="w-full h-[150px]">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" role="img" aria-label="Payment success rate trend">
+        <line x1={CHART_PAD.left} y1={height - CHART_PAD.bottom} x2={width - CHART_PAD.right} y2={height - CHART_PAD.bottom} stroke="#213B52" strokeOpacity="0.2" />
         <path d={path} fill="none" stroke="#10B981" strokeWidth="2" />
         {coords.map((c) => (
           <circle key={c.label} cx={c.x} cy={c.y} r="3" fill="#061528" />
         ))}
-        <text x={pad} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
-        <text x={width - pad} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
-        <text x={pad} y={pad - 6} fontSize="10" fill="#213B52" textAnchor="start">100%</text>
+        <text x={CHART_PAD.left} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
+        <text x={width - CHART_PAD.right} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
+        <text x={CHART_PAD.left} y={CHART_PAD.top - 4} fontSize="10" fill="#213B52" textAnchor="start">100%</text>
       </svg>
     </div>
   );

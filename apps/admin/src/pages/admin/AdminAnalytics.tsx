@@ -73,19 +73,19 @@ export function AdminAnalytics() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card className="lg:col-span-2">
             <CardHeader title="Payment volume over time" subtitle="Successful KES volume per period." />
-            <div className="h-64"><LineChart points={data.series} /></div>
+            <div className="min-h-[200px]"><LineChart points={data.series} /></div>
           </Card>
           <Card>
             <CardHeader title="Status distribution" subtitle="All attempts in the selected period." />
-            <div className="flex items-center"><DonutChart slices={data.distribution} /></div>
+            <div className="min-h-[200px] flex items-center"><DonutChart slices={data.distribution} /></div>
           </Card>
           <Card className="lg:col-span-3">
             <CardHeader title="Successful versus failed transactions" subtitle="Attempts per period by outcome." />
-            <div className="h-64"><BarChart points={data.series} /></div>
+            <div className="min-h-[200px]"><BarChart points={data.series} /></div>
           </Card>
           <Card className="lg:col-span-2">
             <CardHeader title="Payment success-rate trend" subtitle="Successful share per period." />
-            <div className="h-48"><SuccessRateChart points={data.series} /></div>
+            <div className="min-h-[180px]"><SuccessRateChart points={data.series} /></div>
           </Card>
           <Card>
             <CardHeader title="Payment amount distribution" subtitle="Transaction count by KES band." />

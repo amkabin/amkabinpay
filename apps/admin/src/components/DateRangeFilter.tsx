@@ -28,7 +28,7 @@ export function DateRangeFilter({
   const isCustom = filter.from || filter.to;
 
   return (
-    <div className="flex items-end gap-2 md:flex-nowrap flex-wrap" role="group" aria-label="Date range">
+    <div className="flex flex-wrap items-end gap-3" role="group" aria-label="Date range">
       <div className="flex flex-wrap items-end gap-1">
         {PRESETS.map((item) => (
           <Button
@@ -47,27 +47,29 @@ export function DateRangeFilter({
           </Button>
         ))}
       </div>
-      <div className="flex items-end gap-1 flex-shrink-0">
-        <Input
-          label="From"
-          type="date"
-          value={filter.from ?? ''}
-          onChange={(e) => {
-            setPreset('custom');
-            onChange({ ...filter, from: e.target.value });
-          }}
-          className="w-[140px] md:w-auto"
-        />
-        <Input
-          label="To"
-          type="date"
-          value={filter.to ?? ''}
-          onChange={(e) => {
-            setPreset('custom');
-            onChange({ ...filter, to: e.target.value });
-          }}
-          className="w-[140px] md:w-auto"
-        />
+      <div className="flex items-end gap-2 flex-shrink-0">
+        <div className="w-[150px] md:w-auto shrink-0">
+          <Input
+            label="From"
+            type="date"
+            value={filter.from ?? ''}
+            onChange={(e) => {
+              setPreset('custom');
+              onChange({ ...filter, from: e.target.value });
+            }}
+          />
+        </div>
+        <div className="w-[150px] md:w-auto shrink-0">
+          <Input
+            label="To"
+            type="date"
+            value={filter.to ?? ''}
+            onChange={(e) => {
+              setPreset('custom');
+              onChange({ ...filter, to: e.target.value });
+            }}
+          />
+        </div>
       </div>
     </div>
   );

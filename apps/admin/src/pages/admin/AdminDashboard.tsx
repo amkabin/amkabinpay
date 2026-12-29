@@ -68,25 +68,25 @@ export function AdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <CardHeader title="Revenue trend" subtitle="Successful payments over time." />
-          <div className="h-64 w-full">
+          <div className="min-h-[200px]">
             <LineChart points={series} />
           </div>
         </Card>
         <Card>
           <CardHeader title="Status distribution" subtitle="Transaction outcomes." />
-          <div className="h-64 w-full flex items-center">
+          <div className="min-h-[200px] flex items-center">
             <DonutChart slices={distribution} />
           </div>
         </Card>
         <Card className="lg:col-span-3">
           <CardHeader title="Transaction volumes" subtitle="Attempts per period." />
-          <div className="h-64 w-full">
+          <div className="min-h-[200px]">
             <BarChart points={series} />
           </div>
         </Card>
         <Card className="lg:col-span-3">
           <CardHeader title="Success-rate trend" subtitle="Verified successful share per period." />
-          <div className="h-48 w-full">
+          <div className="min-h-[180px]">
             <SuccessRateChart points={series} />
           </div>
         </Card>

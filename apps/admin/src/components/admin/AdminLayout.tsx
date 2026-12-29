@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../../lib/api';
 import type { ApiEnvelope } from '../../lib/api';
+
 const navItems = [
   { to: '/admin/dashboard', label: 'Overview', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
   { to: '/admin/transactions', label: 'Transactions', icon: 'M17 8l2 2m0 0l7 7l-2-2m-2-2l-2-2m-2 2l-3 3m0 0l-3 3m7-3l3 3' },
@@ -18,6 +19,7 @@ export function AdminLayout() {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [userMenuOpen, setUserMenuOpen] = React.useState(false);
+  const userMenuRef = React.useRef<HTMLDivElement>(null);
   const [admin, setAdmin] = React.useState<{ email: string; fullName: string; role: string } | null>(null);
 
   React.useEffect(() => {
@@ -34,20 +36,11 @@ export function AdminLayout() {
     navigate('/admin/login', { replace: true });
   };
 
-  const handleUserMenu = () => {
-    setUserMenuOpen((open) => !open);
-  };
-
   // Close user menu on outside click or escape
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (userMenuOpen && target) {
-        // Check if click is outside the user menu area
-        const header = document.querySelector('header');
-        if (header && !header.contains(target)) {
-          setUserMenuOpen(false);
-        }
+      if (userMenuOpen && userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -98,9 +91,9 @@ export function AdminLayout() {
           </div>
           <div className="flex items-center gap-3 hidden sm:flex">
             {admin && (
-              <div className="relative">
+              <div className="relative" ref={userMenuRef}>
                 <button
-                  onClick={handleUserMenu}
+                  onClick={() => setUserMenuOpen((open) => !open)}
                   aria-expanded={userMenuOpen}
                   className="flex items-center gap-2 p-1 hover:bg-workspace rounded-full focus:outline-none"
                 >
@@ -142,7 +135,7 @@ export function AdminLayout() {
       <div className="flex">
         <aside
           className={`transition-all duration-300 fixed left-0 top-16 bottom-0 z-20 border-r border-secondary/20 bg-white ${
-            sidebarCollapsed ? 'w-16 -translate-x-full md:translate-x-0' : 'w-64 md:translate-x-0'
+            sidebarCollapsed ? 'w-16 md:translate-x-0' : 'w-64 md:translate-x-0'
           }`}
         >
           <div className="p-3">
@@ -241,7 +234,6 @@ export function AdminLayout() {
         <div
           className="fixed inset-0 z-30 bg-navy/90"
           onClick={() => setMenuOpen(false)}
-          onClickCapture={(e) => e.stopPropagation()}
         >
           <div className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl transform transition-transform duration-300 -translate-x-full md:translate-x-0">
             <div className="p-4 border-b border-secondary/10">
