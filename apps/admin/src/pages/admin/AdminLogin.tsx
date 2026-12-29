@@ -56,7 +56,7 @@ export function AdminLogin() {
       <Card>
         <CardHeader title="Credentials" subtitle="Enter your admin email and password." />
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Input label="Email" type="email" placeholder="admin@amkabintech.co.ke" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+          <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
           <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
           <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</Button>
         </form>
