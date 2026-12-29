@@ -34,7 +34,7 @@ const corsOrigin = (origin: string | undefined, callback: (err: Error | null, al
   if (!origin || allowed.includes(origin)) {
     callback(null, true);
   } else {
-    callback(new Error(`Not allowed by CORS: ${origin}`));
+    callback(null, false);
   }
 };
 

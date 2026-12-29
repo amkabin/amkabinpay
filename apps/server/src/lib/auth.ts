@@ -50,18 +50,23 @@ export async function destroySession(token: string): Promise<void> {
   await prisma.session.deleteMany({ where: { tokenHash: sha256(token) } });
 }
 
-export function setSessionCookie(res: { cookie: (name: string, value: string, options: Record<string, unknown>) => void }, token: string): void {
-  res.cookie(sessionCookieName, token, {
+/** Production deployments serve admin and API from distinct HTTPS origins. */
+export function sessionCookieOptions(): Record<string, unknown> {
+  const production = env.NODE_ENV === 'production';
+  return {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: production,
+    sameSite: production ? 'none' : 'lax',
     path: '/',
-    maxAge: sessionTtlMs,
-  });
+  };
+}
+
+export function setSessionCookie(res: { cookie: (name: string, value: string, options: Record<string, unknown>) => void }, token: string): void {
+  res.cookie(sessionCookieName, token, { ...sessionCookieOptions(), maxAge: sessionTtlMs });
 }
 
 export function clearSessionCookie(res: { clearCookie: (name: string, options?: Record<string, unknown>) => void }): void {
-  res.clearCookie(sessionCookieName, { httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'lax', path: '/' });
+  res.clearCookie(sessionCookieName, sessionCookieOptions());
 }
 
 export async function requireAdmin(token: string | undefined) {

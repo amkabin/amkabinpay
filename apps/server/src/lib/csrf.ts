@@ -6,18 +6,22 @@ export function generateCsrfToken(): string {
   return randomBytes(16).toString('hex');
 }
 
-export function setCsrfCookie(res: { cookie: (name: string, value: string, options: Record<string, unknown>) => void }, token: string): void {
-  res.cookie(csrfCookieName, token, {
+export function csrfCookieOptions(): Record<string, unknown> {
+  const production = env.NODE_ENV === 'production';
+  return {
     httpOnly: false,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: production,
+    sameSite: production ? 'none' : 'lax',
     path: '/',
-    maxAge: 8 * 60 * 60 * 1000,
-  });
+  };
+}
+
+export function setCsrfCookie(res: { cookie: (name: string, value: string, options: Record<string, unknown>) => void }, token: string): void {
+  res.cookie(csrfCookieName, token, { ...csrfCookieOptions(), maxAge: 8 * 60 * 60 * 1000 });
 }
 
 export function clearCsrfCookie(res: { clearCookie: (name: string, options?: Record<string, unknown>) => void }): void {
-  res.clearCookie(csrfCookieName, { httpOnly: false, secure: env.NODE_ENV === 'production', sameSite: 'lax', path: '/' });
+  res.clearCookie(csrfCookieName, csrfCookieOptions());
 }
 
 export function validateCsrf(tokenFromHeader: string | undefined, tokenFromCookie: string | undefined): void {
