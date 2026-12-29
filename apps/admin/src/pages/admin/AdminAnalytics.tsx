@@ -43,19 +43,19 @@ export function AdminAnalytics() {
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <div><h1 className="text-xl font-bold text-[#061528]">Analytics &amp; Reports</h1><p className="text-[#213B52]">Real transaction data and operational health (times in EAT).</p></div>
+        <div><h1 className="text-xl font-bold text-navy">Analytics &amp; Reports</h1><p className="text-secondary">Real transaction data and operational health (times in EAT).</p></div>
         <div className="flex flex-wrap items-end gap-3">
           <DateRangeFilter filter={filter} onChange={setFilter} />
           <div>
-            <label className="block text-sm font-medium text-[#061528] mb-1" htmlFor="bucket-mode">Group by</label>
-            <select id="bucket-mode" value={mode} onChange={(e) => setMode(e.target.value as 'day' | 'week' | 'month')} className="h-10 rounded-md border border-[#213B52] bg-white px-3 text-sm">
+            <label className="block text-sm font-medium text-navy mb-1" htmlFor="bucket-mode">Group by</label>
+            <select id="bucket-mode" value={mode} onChange={(e) => setMode(e.target.value as 'day' | 'week' | 'month')} className="h-10 rounded-md border border-secondary bg-white px-3 text-sm">
               <option value="day">Day</option><option value="week">Week</option><option value="month">Month</option>
             </select>
           </div>
         </div>
       </div>
-      {error && <p className="text-sm text-[#EF4444]" role="alert">{error}</p>}
-      {loading && <p className="text-sm text-[#213B52]">Loading analytics...</p>}
+      {error && <p className="text-sm text-failure" role="alert">{error}</p>}
+      {loading && <p className="text-sm text-secondary">Loading analytics...</p>}
       {stats && (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           {[
@@ -65,7 +65,7 @@ export function AdminAnalytics() {
             ['Failure Rate', `${stats.failureRate}%`],
             ['Avg Successful Amount', formatKes(stats.averageSuccessfulAmount)],
           ].map(([label, value]) => (
-            <Card key={label} className="p-4"><p className="text-xs text-[#213B52]">{label}</p><p className="mt-2 text-lg font-bold text-[#061528]">{value}</p></Card>
+            <Card key={label} className="p-4"><p className="text-xs text-secondary">{label}</p><p className="mt-2 text-lg font-bold text-navy">{value}</p></Card>
           ))}
         </div>
       )}
@@ -109,20 +109,20 @@ export function AdminAnalytics() {
                 Callback issues: {data.health.callbackIssues}
               </Badge>
             </div>
-            <h3 className="font-semibold text-[#061528]">Recent failed transactions</h3>
-            {data.recentFailed.length === 0 ? <p className="text-sm text-[#213B52]">No recent failures.</p> : (
+            <h3 className="font-semibold text-navy">Recent failed transactions</h3>
+            {data.recentFailed.length === 0 ? <p className="text-sm text-secondary">No recent failures.</p> : (
               <ul className="space-y-1 text-sm">
                 {data.recentFailed.map((tx) => (
-                  <li key={tx.id} className="flex justify-between gap-2 border-b border-[#213B52]/10 py-1">
+                  <li key={tx.id} className="flex justify-between gap-2 border-b border-secondary/10 py-1">
                     <span className="font-mono">{tx.transactionReference}</span>
-                    <span className="text-[#213B52] text-right">{tx.resultDescription || 'Failed'}</span>
+                    <span className="text-secondary text-right">{tx.resultDescription || 'Failed'}</span>
                   </li>
                 ))}
               </ul>
             )}
             {data.callbackIssues.length > 0 && (
               <>
-                <h3 className="font-semibold text-[#061528]">Callback processing issues</h3>
+                <h3 className="font-semibold text-navy">Callback processing issues</h3>
                 <ul className="space-y-1 text-sm">
                   {data.callbackIssues.map((row) => (
                     <li key={row.id} className="flex justify-between gap-2"><span className="font-mono">{row.checkoutRequestId}</span><Badge variant="pending">{row.processingStatus}</Badge></li>
@@ -133,12 +133,12 @@ export function AdminAnalytics() {
           </Card>
           <Card className="space-y-3">
             <CardHeader title="Recent payment events" subtitle="Operational log without secrets." />
-            {data.events.length === 0 ? <p className="text-sm text-[#213B52]">No payment events recorded.</p> : (
+            {data.events.length === 0 ? <p className="text-sm text-secondary">No payment events recorded.</p> : (
               <ul className="space-y-1 text-sm">
                 {data.events.map((event) => (
-                  <li key={event.id} className="flex justify-between gap-2 border-b border-[#213B52]/10 py-1">
-                    <span className="font-medium text-[#061528]">{event.eventType}</span>
-                    <span className="text-xs text-[#213B52]">{new Date(event.createdAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })}</span>
+                  <li key={event.id} className="flex justify-between gap-2 border-b border-secondary/10 py-1">
+                    <span className="font-medium text-navy">{event.eventType}</span>
+                    <span className="text-xs text-secondary">{new Date(event.createdAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })}</span>
                   </li>
                 ))}
               </ul>

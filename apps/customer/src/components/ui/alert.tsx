@@ -7,9 +7,9 @@ export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Alert({ className, variant = 'info', ...props }: AlertProps) {
   const variants = {
-    error: 'bg-[#EF4444]/10 border border-[#EF4444]/20 text-[#EF4444]',
-    success: 'bg-[#10B981]/10 border border-[#10B981]/20 text-[#10B981]',
-    info: 'bg-[#06CBF6]/10 border border-[#06CBF6]/20 text-[#061528]',
+    error: 'bg-failure/10 border border-failure/20 text-failure',
+    success: 'bg-success/10 border border-success/20 text-success',
+    info: 'bg-cyan/10 border border-cyan/20 text-navy',
   };
 
   return (

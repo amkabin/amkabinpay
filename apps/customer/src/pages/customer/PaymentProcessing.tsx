@@ -44,8 +44,8 @@ export function PaymentProcessing() {
     <div className="max-w-md mx-auto px-4 py-12">
       <div className="text-center mb-8">
         <img src="/brand/amkabin-logo.png" alt="Amkabin" className="h-14 mx-auto mb-4 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-        <h1 className="text-2xl font-bold text-[#061528]">Processing Payment</h1>
-        <p className="mt-2 text-[#213B52]">Complete the M-Pesa prompt on your phone. We only confirm after Safaricom reports the result.</p>
+        <h1 className="text-2xl font-bold text-navy">Processing Payment</h1>
+        <p className="mt-2 text-secondary">Complete the M-Pesa prompt on your phone. We only confirm after Safaricom reports the result.</p>
       </div>
       <Card>
         <CardHeader title="Status" subtitle="Waiting for M-Pesa confirmation." />

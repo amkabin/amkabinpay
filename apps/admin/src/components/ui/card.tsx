@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        'rounded-xl border border-[#213B52] bg-[#ffffff] p-6 shadow-sm',
+        'rounded-xl border border-secondary bg-white p-6 shadow-sm',
         className,
       )}
       {...props}
@@ -21,8 +21,8 @@ export interface CardHeaderProps {
 export function CardHeader({ className, title, subtitle, ...props }: CardHeaderProps & React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div className={cn('mb-4', className)} {...props}>
-      {title && <h2 className="text-xl font-semibold text-[#061528]">{title}</h2>}
-      {subtitle && <p className="mt-1 text-sm text-[#213B52]">{subtitle}</p>}
+      {title && <h2 className="text-xl font-semibold text-navy">{title}</h2>}
+      {subtitle && <p className="mt-1 text-sm text-secondary">{subtitle}</p>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { prisma } from './prisma.js';
+import { eatDateKey } from './dates.js';
 
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -31,7 +32,8 @@ export interface PaymentReference {
  * final guard against duplicates.
  */
 export async function nextPaymentReference(date = new Date()): Promise<PaymentReference> {
-  const day = date.toISOString().slice(0, 10).replace(/-/g, '');
+  // Roll the daily sequence at EAT (Kenya) midnight, not UTC midnight.
+  const day = eatDateKey(date).replace(/-/g, '');
   const key = `payment-ref-${day}`;
   const rows = await prisma.$queryRaw<Array<{ value: number }>>`
     INSERT INTO "ReferenceCounter" ("key", "value", "updatedAt")

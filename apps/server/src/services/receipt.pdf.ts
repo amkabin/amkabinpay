@@ -1,5 +1,4 @@
 import PDFDocument from 'pdfkit';
-import { env } from '../config/env.js';
 import type { getReceiptData } from './receipt.service.js';
 
 type ReceiptData = Awaited<ReturnType<typeof getReceiptData>>;
@@ -13,7 +12,7 @@ export function renderReceiptPdf(data: ReceiptData) {
   doc.rect(0, 0, doc.page.width, 70).fill(NAVY);
   doc.fillColor(CYAN).fontSize(20).font('Helvetica-Bold').text('AMKABIN', 60, 22, { continued: true });
   doc.fillColor('#ffffff').fontSize(10).font('Helvetica').text(' PAY  |  OFFICIAL RECEIPT');
-  doc.fillColor(NAVY).fontSize(15).font('Helvetica-Bold').text('AMKABIN TECHNOLOGIES LTD.', 60, 92);
+  doc.fillColor(NAVY).fontSize(15).font('Helvetica-Bold').text(data.company.name.toUpperCase(), 60, 92);
   doc.fillColor('#333333').fontSize(9).font('Helvetica').text('Official M-Pesa payment receipt', 60, 112);
 
   const rows: Array<[string, string]> = [
@@ -46,7 +45,7 @@ export function renderReceiptPdf(data: ReceiptData) {
     60, stampY + 48, { width: 450 },
   );
   doc.fillColor(NAVY).fontSize(7.5).font('Helvetica').text(
-    `${env.COMPANY_NAME} | ${env.COMPANY_EMAIL} | ${env.COMPANY_PHONE} | ${env.COMPANY_ADDRESS}`,
+    [data.company.name, data.company.email, data.company.phone, data.company.address].filter(Boolean).join(' | '),
     60, doc.page.height - 50, { width: 480, align: 'center' },
   );
   doc.end();

@@ -23,10 +23,10 @@ export function AdminLogin() {
 
   if (checking) {
     return (
-      <div className="min-h-screen bg-[#F4F8FB] flex items-center justify-center">
+      <div className="min-h-screen bg-workspace flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-4 border-[#061528] border-t-[#06CBF6] rounded-full animate-spin" />
-          <p className="text-sm text-[#213B52]">Checking session...</p>
+          <div className="w-8 h-8 border-4 border-navy border-t-cyan rounded-full animate-spin" />
+          <p className="text-sm text-secondary">Checking session...</p>
         </div>
       </div>
     );
@@ -49,8 +49,8 @@ export function AdminLogin() {
     <div className="max-w-md mx-auto px-4 py-12">
       <div className="text-center mb-8">
         <img src="/brand/amkabin-logo.png" alt="Amkabin" className="h-14 mx-auto mb-4 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-        <h1 className="text-2xl font-bold text-[#061528]">Admin Sign In</h1>
-        <p className="mt-2 text-[#213B52]">Sign in to manage transactions and customers.</p>
+        <h1 className="text-2xl font-bold text-navy">Admin Sign In</h1>
+        <p className="mt-2 text-secondary">Sign in to manage transactions and customers.</p>
       </div>
       {error && <Alert variant="error" className="mb-4">{error}</Alert>}
       <Card>

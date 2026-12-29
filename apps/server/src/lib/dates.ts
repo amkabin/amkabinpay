@@ -19,6 +19,11 @@ export function eatMonthKey(date: Date): string {
   return eatDateKey(date).slice(0, 7);
 }
 
+export function eatDateParts(date: Date): { date: string; time: string } {
+  const iso = new Date(date.getTime() + EAT_OFFSET_MS).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 19) };
+}
+
 export function startOfEatDay(date = new Date()): Date {
   return parseEatDate(eatDateKey(date));
 }

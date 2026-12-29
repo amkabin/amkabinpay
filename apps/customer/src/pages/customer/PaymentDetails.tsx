@@ -65,7 +65,7 @@ export function PaymentDetails() {
         </form>
         <p className="mt-4 text-xs text-secondary">Description and payment reference are generated automatically.</p>
       </Card>
-      <p className="mt-6 text-center text-xs text-secondary"><Link to="/" className="text-cyan hover:underline">Change phone number</Link></p>
+      <p className="mt-6 text-center text-xs text-secondary"><Link to="/" className="text-navy underline hover:no-underline">Change phone number</Link></p>
     </div>
   );
 }

@@ -64,28 +64,28 @@ export function AdminTransactions() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div><h1 className="text-xl font-bold text-[#061528]">Transactions</h1><p className="text-[#213B52]">{result?.total ?? 0} matching transactions.</p></div>
+        <div><h1 className="text-xl font-bold text-navy">Transactions</h1><p className="text-secondary">{result?.total ?? 0} matching transactions.</p></div>
         <Button variant="outline" onClick={() => { exportCsv().catch((e) => setError(e instanceof Error ? e.message : 'Export failed.')); }}>Export CSV</Button>
       </div>
       <Card className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <Input label="Search reference, phone or receipt" placeholder="AMK-... or 0712..." value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" />
           <div className="w-44">
-            <label className="block text-sm font-medium text-[#061528] mb-1" htmlFor="status-filter">Status</label>
-            <select id="status-filter" value={status} onChange={(e) => setStatus(e.target.value)} className="h-10 w-full rounded-md border border-[#213B52] bg-white px-3 text-sm">
+            <label className="block text-sm font-medium text-navy mb-1" htmlFor="status-filter">Status</label>
+            <select id="status-filter" value={status} onChange={(e) => setStatus(e.target.value)} className="h-10 w-full rounded-md border border-secondary bg-white px-3 text-sm">
               {STATUSES.map((s) => <option key={s} value={s}>{s || 'All statuses'}</option>)}
             </select>
           </div>
           <DateRangeFilter filter={filter} onChange={setFilter} />
         </div>
-        {error && <p className="text-sm text-[#EF4444]" role="alert">{error}</p>}
-        {loading && <p className="text-sm text-[#213B52]">Loading transactions...</p>}
+        {error && <p className="text-sm text-failure" role="alert">{error}</p>}
+        {loading && <p className="text-sm text-secondary">Loading transactions...</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead><tr className="border-b border-[#213B52]/20 text-xs font-medium text-[#213B52]"><th className="pb-3">Reference</th><th className="pb-3">Phone</th><th className="pb-3">Amount</th><th className="pb-3">Status</th><th className="pb-3">M-Pesa Receipt</th><th className="pb-3">Date</th><th className="pb-3">Details</th></tr></thead>
+            <thead><tr className="border-b border-secondary/20 text-xs font-medium text-secondary"><th className="pb-3">Reference</th><th className="pb-3">Phone</th><th className="pb-3">Amount</th><th className="pb-3">Status</th><th className="pb-3">M-Pesa Receipt</th><th className="pb-3">Date</th><th className="pb-3">Details</th></tr></thead>
             <tbody>
               {(result?.transactions ?? []).map((tx) => (
-                <tr key={tx.id} className="border-b border-[#213B52]/10">
+                <tr key={tx.id} className="border-b border-secondary/10">
                   <td className="py-3 font-mono">{tx.transactionReference}</td>
                   <td className="py-3">{tx.phoneNumber}</td>
                   <td className="py-3">{formatKes(Number(tx.amount))}</td>
@@ -95,14 +95,14 @@ export function AdminTransactions() {
                   <td className="py-3"><Button size="sm" variant="ghost" onClick={() => setSelected(tx)}>View</Button></td>
                 </tr>
               ))}
-              {!loading && (result?.transactions.length ?? 0) === 0 && <tr><td colSpan={7} className="py-6 text-center text-[#213B52]">No transactions found.</td></tr>}
+              {!loading && (result?.transactions.length ?? 0) === 0 && <tr><td colSpan={7} className="py-6 text-center text-secondary">No transactions found.</td></tr>}
             </tbody>
           </table>
         </div>
         {(result?.totalPages ?? 1) > 1 && (
           <div className="flex items-center justify-end gap-2">
             <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</Button>
-            <span className="text-sm text-[#213B52]">Page {result?.page} of {result?.totalPages}</span>
+            <span className="text-sm text-secondary">Page {result?.page} of {result?.totalPages}</span>
             <Button size="sm" variant="outline" disabled={page >= (result?.totalPages ?? 1)} onClick={() => setPage((p) => p + 1)}>Next</Button>
           </div>
         )}

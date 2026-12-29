@@ -7,23 +7,26 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 }
 
 export function Input({ className, label, error, ...props }: InputProps) {
+  const id = React.useId();
   return (
     <div className="w-full">
       {label && (
-        <label className="block text-sm font-medium text-[#061528] mb-1">{label}</label>
+        <label className="block text-sm font-medium text-navy mb-1" htmlFor={id}>
+          {label}
+        </label>
       )}
       <input
+        id={id}
         className={cn(
-          'flex h-10 w-full rounded-md border border-[#213B52] bg-[#ffffff] px-3 py-1 text-sm text-[#061528] placeholder:text-[#6b7280] focus:outline-none focus:ring-2 focus:ring-[#06CBF6] focus:border-[#06CBF6] disabled:opacity-50 disabled:pointer-events-none',
-          error && 'border-[#EF4444] focus:ring-[#EF4444] focus:border-[#EF4444]',
+          'flex h-10 w-full rounded-md border border-secondary bg-white px-3 py-1 text-sm text-navy placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan focus:border-cyan disabled:opacity-50 disabled:pointer-events-none',
+          error && 'border-failure focus:ring-failure focus:border-failure',
           className,
         )}
         {...props}
       />
       {error && (
-        <p className="mt-1 text-xs text-[#EF4444]">{error}</p>
+        <p className="mt-1 text-xs text-failure">{error}</p>
       )}
     </div>
   );
 }
-

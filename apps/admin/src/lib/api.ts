@@ -64,7 +64,7 @@ export function createClient(baseUrl = import.meta.env.VITE_API_URL ?? '/api'): 
       if (token) headers['X-CSRF-Token'] = token;
     }
     const response = await fetch(`${baseUrl}${path}`, { ...init, method, headers, credentials: 'include', body: body !== undefined ? JSON.stringify(body) : undefined });
-    if (response.status === 401) csrfToken = null;
+    if (response.status === 401 || response.status === 403) csrfToken = null;
     return parseResponse<T>(response);
   };
   const exportBlob = async (path: string, body?: unknown): Promise<Blob> => {

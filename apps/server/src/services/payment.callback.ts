@@ -4,10 +4,20 @@ import { prisma } from '../lib/prisma.js';
 import { badRequest } from '../lib/errors.js';
 import { recordPaymentEvent } from '../lib/events.js';
 import { generateReceiptNumber } from '../lib/reference.js';
-import { parseMpesaCallback, queryStkStatus } from './daraja.service.js';
+import { parseMpesaCallback } from './daraja.service.js';
 import { isTerminal, mapResultCode } from './payment.config.js';
+import { queryStkStatusThrottled } from './stk.query.js';
 
 const REPROCESSABLE = new Set(['AWAITING_VERIFICATION', 'QUERY_FAILED']);
+
+interface VerifiedOutcome {
+  status: TransactionStatus;
+  resultCode: number;
+  resultDescription: string;
+  mpesaReceiptNumber?: string;
+  amount?: number;
+  transactionDate?: Date;
+}
 
 function dedupeKey(checkoutRequestId: string): string {
   return createHash('sha256').update(checkoutRequestId).digest('hex');
@@ -52,31 +62,34 @@ async function recordCallback(
  */
 async function applyVerifiedOutcome(
   transactionId: string,
-  status: TransactionStatus,
-  parsed: ReturnType<typeof parseMpesaCallback>,
-  details: string,
+  outcome: VerifiedOutcome,
 ): Promise<{ id: string; status: TransactionStatus } | null> {
   return prisma.$transaction(async (tx) => {
     const current = await tx.transaction.findUnique({ where: { id: transactionId } });
     if (!current || isTerminal(current.status)) return null;
-    const confirmedAmount = parsed.amount !== undefined && parsed.amount > 0 ? parsed.amount : null;
+    const isSuccess = outcome.status === 'SUCCESS';
     const updated = await tx.transaction.update({
       where: { id: current.id, status: { in: ['PENDING', 'PROCESSING'] } },
       data: {
-        status,
-        resultCode: parsed.resultCode,
-        resultDescription: details || parsed.resultDescription,
-        mpesaReceiptNumber: parsed.mpesaReceiptNumber ?? current.mpesaReceiptNumber,
-        confirmedAmount,
-        transactionDate: parsed.transactionDate ?? current.transactionDate,
+        status: outcome.status,
+        resultCode: outcome.resultCode,
+        resultDescription: outcome.resultDescription,
+        mpesaReceiptNumber: isSuccess ? (outcome.mpesaReceiptNumber ?? current.mpesaReceiptNumber) : null,
+        confirmedAmount: isSuccess && outcome.amount !== undefined && outcome.amount > 0 ? outcome.amount : null,
+        transactionDate: isSuccess ? (outcome.transactionDate ?? current.transactionDate) : null,
         completedAt: new Date(),
       },
     });
-    if (status === 'SUCCESS' && updated.mpesaReceiptNumber) await ensureReceipt(tx, updated.id);
+    if (isSuccess && updated.mpesaReceiptNumber) await ensureReceipt(tx, updated.id);
     return { id: updated.id, status: updated.status };
   }).catch(() => null);
 }
 
+/**
+ * Daraja sends unsigned callbacks. Every callback that would finalize a
+ * transaction is verified with STK Query before any status transition, so a
+ * forged failure callback cannot block a genuine payment.
+ */
 export async function processCallback(payload: unknown) {
   const parsed = parseMpesaCallback(payload);
   if (!parsed.checkoutRequestId) throw badRequest('Missing CheckoutRequestID in callback.');
@@ -98,36 +111,46 @@ export async function processCallback(payload: unknown) {
     return { processed: false, duplicate: false, transactionId: transaction.id, status: transaction.status };
   }
 
-  let finalStatus: TransactionStatus = mapResultCode(parsed.resultCode);
-  let details = parsed.resultDescription;
-
-  // Success callbacks are verified with STK Query: a callback alone is not
-  // treated as proof of payment. Daraja does not provide callback signatures.
-  if (parsed.resultCode === 0) {
-    if (!parsed.mpesaReceiptNumber) {
-      await recordCallback(key, parsed, transaction.id, 'AWAITING_VERIFICATION');
-      return { processed: true, duplicate: false, transactionId: transaction.id, status: 'PROCESSING' };
-    }
-    try {
-      const query = await queryStkStatus(parsed.checkoutRequestId);
-      const queryCode = Number(query.ResultCode ?? -1);
-      if (queryCode !== 0) {
-        finalStatus = mapResultCode(queryCode);
-        details = `Callback verified by STK Query: ${query.ResultDesc ?? 'verification failed'}`;
-      } else {
-        details = 'Payment verified by callback and STK Query.';
-      }
-    } catch {
-      await recordCallback(key, parsed, transaction.id, 'QUERY_FAILED');
-      return { processed: false, duplicate: false, transactionId: transaction.id, status: 'PROCESSING' };
-    }
+  const query = await queryStkStatusThrottled(transaction.id, parsed.checkoutRequestId);
+  if (query.kind !== 'ok') {
+    await recordCallback(key, parsed, transaction.id, query.kind === 'failed' ? 'QUERY_FAILED' : 'AWAITING_VERIFICATION');
+    return { processed: query.kind === 'throttled', duplicate: false, transactionId: transaction.id, status: 'PROCESSING' };
   }
 
-  const applied = await applyVerifiedOutcome(transaction.id, finalStatus, parsed, details);
+  const queryCodeRaw = query.response.ResultCode;
+  if (query.response.ResponseCode !== '0' || queryCodeRaw === undefined || queryCodeRaw === '') {
+    await recordCallback(key, parsed, transaction.id, 'AWAITING_VERIFICATION');
+    return { processed: true, duplicate: false, transactionId: transaction.id, status: 'PROCESSING' };
+  }
+  const verifiedCode = Number(queryCodeRaw);
+  if (!Number.isFinite(verifiedCode)) {
+    await recordCallback(key, parsed, transaction.id, 'AWAITING_VERIFICATION');
+    return { processed: true, duplicate: false, transactionId: transaction.id, status: 'PROCESSING' };
+  }
+
+  const finalStatus = mapResultCode(verifiedCode);
+  if (finalStatus === 'SUCCESS' && !parsed.mpesaReceiptNumber) {
+    // STK Query cannot supply a receipt; wait for the authoritative success callback.
+    await recordCallback(key, parsed, transaction.id, 'AWAITING_VERIFICATION');
+    return { processed: true, duplicate: false, transactionId: transaction.id, status: 'PROCESSING' };
+  }
+
+  const details = query.response.ResultDesc
+    ? `Verified by STK Query: ${query.response.ResultDesc}`
+    : parsed.resultDescription;
+
+  const applied = await applyVerifiedOutcome(transaction.id, {
+    status: finalStatus,
+    resultCode: verifiedCode,
+    resultDescription: details,
+    mpesaReceiptNumber: parsed.mpesaReceiptNumber,
+    amount: parsed.amount,
+    transactionDate: parsed.transactionDate,
+  });
   await recordCallback(key, parsed, transaction.id, applied ? 'PROCESSED' : 'NO_TRANSITION');
   await recordPaymentEvent(transaction.id, applied ? 'PAYMENT_FINALIZED' : 'CALLBACK_NO_TRANSITION', {
     status: applied?.status ?? transaction.status,
-    resultCode: parsed.resultCode,
+    resultCode: verifiedCode,
   });
   return {
     processed: Boolean(applied),

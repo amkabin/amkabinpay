@@ -11,7 +11,7 @@ import { reconcilePending } from '../services/payment.reconcile.js';
 import { parseBody } from '../lib/http.js';
 import { parseEatDate } from '../lib/dates.js';
 import { getSystemMonitoring } from '../services/admin.monitoring.js';
-import { adminTransactionsQuerySchema, dateRangeSchema } from '../lib/validation.js';
+import { adminPaginationSchema, adminTransactionsQuerySchema, dateRangeSchema } from '../lib/validation.js';
 
 const router = express.Router();
 router.use(requireAdminAuth);
@@ -71,7 +71,7 @@ router.get('/transactions/:id/export', async (req: Request, res: Response) => {
   res.send(csv);
 });
 
-router.post('/transactions/export', async (req: Request, res: Response) => {
+router.post('/transactions/export', requireCsrf, async (req: Request, res: Response) => {
   const query = parseBody(adminTransactionsQuerySchema, { ...req.query, ...(req.body ?? {}), pageSize: 100 });
   const result = await listTransactions(query);
   const header = ['Reference', 'M-Pesa Receipt', 'Phone', 'Amount', 'Currency', 'Status', 'Created'];
@@ -92,16 +92,13 @@ router.post('/transactions/export', async (req: Request, res: Response) => {
 });
 
 router.get('/customers', async (req: Request, res: Response) => {
-  const page = Number(req.query.page) || 1;
-  const pageSize = Number(req.query.pageSize) || 20;
-  const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 100) : undefined;
+  const { page, pageSize, search } = parseBody(adminPaginationSchema, req.query);
   res.json({ success: true, data: await listCustomers(page, pageSize, search) });
 });
 
 router.get('/customers/:id/transactions', async (req: Request, res: Response) => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] ?? '' : req.params.id;
-  const page = Number(req.query.page) || 1;
-  const pageSize = Number(req.query.pageSize) || 20;
+  const { page, pageSize } = parseBody(adminPaginationSchema, req.query);
   res.json({ success: true, data: await getCustomerTransactions(id, page, pageSize) });
 });
 
@@ -122,13 +119,15 @@ router.patch('/settings/:key', requireCsrf, async (req: Request, res: Response) 
 });
 
 router.post('/reconcile', requireCsrf, async (req: Request, res: Response) => {
-  const result = await reconcilePending(Math.min(Number((req.body as { limit?: number })?.limit) || 50, 100));
+  const { pageSize: limit } = parseBody(adminPaginationSchema, { ...(req.body ?? {}), page: 1 });
+  const result = await reconcilePending(limit);
   await audit(adminId(req), 'RECONCILE', 'Transaction', undefined, { scanned: result.scanned, updated: result.updated.length });
   res.json({ success: true, data: result });
 });
 
 router.get('/audit', async (req: Request, res: Response) => {
-  res.json({ success: true, data: await listAuditLogs(Number(req.query.page) || 1, 20) });
+  const { page, pageSize } = parseBody(adminPaginationSchema, req.query);
+  res.json({ success: true, data: await listAuditLogs(page, pageSize) });
 });
 
 export default router;

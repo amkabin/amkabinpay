@@ -25,8 +25,8 @@ export function AdminProfile() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-[#061528]">Profile</h1>
-          <p className="text-[#213B52]">Your administrator account.</p>
+          <h1 className="text-xl font-bold text-navy">Profile</h1>
+          <p className="text-secondary">Your administrator account.</p>
         </div>
         <Button variant="outline" asChild className="ml-4">
           <Link to="/admin/dashboard">Back to Dashboard</Link>
@@ -37,21 +37,21 @@ export function AdminProfile() {
         <CardHeader title="Account" subtitle="Admin profile details." />
         {loading ? (
           <div className="h-48 flex items-center justify-center">
-            <p className="text-[#213B52]">Loading profile...</p>
+            <p className="text-secondary">Loading profile...</p>
           </div>
         ) : (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-[#213B52]">Name</span>
-              <span className="font-mono text-[#061528]">{admin?.fullName ?? '—'}</span>
+              <span className="text-secondary">Name</span>
+              <span className="font-mono text-navy">{admin?.fullName ?? '—'}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#213B52]">Email</span>
-              <span className="font-mono text-[#061528]">{admin?.email ?? '—'}</span>
+              <span className="text-secondary">Email</span>
+              <span className="font-mono text-navy">{admin?.email ?? '—'}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#213B52]">Role</span>
-              <span className="font-mono text-[#061528]">{admin?.role ?? '—'}</span>
+              <span className="text-secondary">Role</span>
+              <span className="font-mono text-navy">{admin?.role ?? '—'}</span>
             </div>
           </div>
         )}

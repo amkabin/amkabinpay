@@ -7,10 +7,10 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 export function Badge({ className, variant = 'neutral', ...props }: BadgeProps) {
   const variants = {
-    success: 'bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/20',
-    danger: 'bg-[#EF4444]/10 text-[#EF4444] border border-[#EF4444]/20',
-    pending: 'bg-[#F59E0B]/10 text-[#F59E0B] border border-[#F59E0B]/20',
-    neutral: 'bg-[#F4F8FB] text-[#213B52] border border-[#213B52]/20',
+    success: 'bg-success/10 text-success border border-success/20',
+    danger: 'bg-failure/10 text-failure border border-failure/20',
+    pending: 'bg-pending/10 text-pending border border-pending/20',
+    neutral: 'bg-workspace text-secondary border border-secondary/20',
   };
 
   return (

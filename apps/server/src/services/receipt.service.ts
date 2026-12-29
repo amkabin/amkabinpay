@@ -1,11 +1,17 @@
 import { forbidden } from '../lib/errors.js';
+import { eatDateParts } from '../lib/dates.js';
 import { getTransactionByReference } from './payment.service.js';
+import { getCompanyDetails } from './admin.settings.js';
 
 export async function getReceiptData(reference: string) {
-  const transaction = await getTransactionByReference(reference);
+  const [transaction, company] = await Promise.all([
+    getTransactionByReference(reference),
+    getCompanyDetails(),
+  ]);
   if (transaction.status !== 'SUCCESS') throw forbidden('Receipts are only issued for successful transactions.');
   if (!transaction.mpesaReceiptNumber) throw forbidden('No M-Pesa receipt number on record.');
   const paidAt = transaction.completedAt ?? transaction.transactionDate ?? transaction.updatedAt;
+  const { date, time } = eatDateParts(paidAt);
   return {
     receiptNumber: transaction.receipt?.receiptNumber ?? transaction.transactionReference,
     transactionReference: transaction.transactionReference,
@@ -14,10 +20,10 @@ export async function getReceiptData(reference: string) {
     amount: Number(transaction.confirmedAmount ?? transaction.amount),
     currency: 'KES',
     description: transaction.description,
-    paymentDate: paidAt.toISOString().slice(0, 10),
-    paymentTime: paidAt.toISOString().slice(11, 19),
+    paymentDate: date,
+    paymentTime: time,
     paymentMethod: 'M-Pesa',
     status: 'PAID',
-    company: 'AMKABIN TECHNOLOGIES LTD.',
+    company,
   };
 }

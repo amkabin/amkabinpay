@@ -57,12 +57,12 @@ export function AdminDashboard() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[#061528]">Dashboard</h1>
-          <p className="text-[#213B52]">Overview of payment activity.</p>
+          <h1 className="text-xl font-bold text-navy">Dashboard</h1>
+          <p className="text-secondary">Overview of payment activity.</p>
         </div>
         <DateRangeFilter filter={filter} onChange={setFilter} />
       </div>
-      {error && <p className="text-sm text-[#EF4444]">{error}</p>}
+      {error && <p className="text-sm text-failure">{error}</p>}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <CardHeader title="Revenue trend" subtitle="Successful payments over time." />
@@ -108,8 +108,8 @@ export function AdminDashboard() {
             { label: 'Unique Customers', value: String(stats.uniqueCustomers) },
           ].map((stat) => (
             <Card key={stat.label} className="p-4">
-              <p className="text-xs font-medium text-[#213B52]">{stat.label}</p>
-              <p className="mt-2 text-xl font-bold text-[#061528]">{stat.value}</p>
+              <p className="text-xs font-medium text-secondary">{stat.label}</p>
+              <p className="mt-2 text-xl font-bold text-navy">{stat.value}</p>
             </Card>
           ))}
         </div>
@@ -119,18 +119,18 @@ export function AdminDashboard() {
           <CardHeader title="Recent Transactions" subtitle="Latest payment activity." />
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead><tr className="border-b border-[#213B52]/20 text-xs font-medium text-[#213B52]"><th className="pb-3">Reference</th><th className="pb-3">Phone</th><th className="pb-3">Amount</th><th className="pb-3">Status</th><th className="pb-3">Date</th></tr></thead>
+              <thead><tr className="border-b border-secondary/20 text-xs font-medium text-secondary"><th className="pb-3">Reference</th><th className="pb-3">Phone</th><th className="pb-3">Amount</th><th className="pb-3">Status</th><th className="pb-3">Date</th></tr></thead>
               <tbody>
                 {(stats?.recentTransactions || []).map((tx) => (
-                  <tr key={tx.id} className="border-b border-[#213B52]/10">
+                  <tr key={tx.id} className="border-b border-secondary/10">
                     <td className="py-3 font-mono">{tx.transactionReference}</td>
                     <td className="py-3">{tx.phoneNumber}</td>
                     <td className="py-3">{new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(Number(tx.amount))}</td>
                     <td className="py-3"><Badge variant={tx.status === 'SUCCESS' ? 'success' : ['FAILED','CANCELLED','TIMEOUT'].includes(tx.status) ? 'danger' : 'pending'}>{tx.status}</Badge></td>
-                    <td className="py-3 text-xs">{new Date(tx.createdAt).toLocaleString()}</td>
+                    <td className="py-3 text-xs">{new Date(tx.createdAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })}</td>
                   </tr>
                 ))}
-                {!loading && (stats?.recentTransactions || []).length === 0 && <tr><td colSpan={5} className="py-6 text-center text-[#213B52]">No transactions yet.</td></tr>}
+                {!loading && (stats?.recentTransactions || []).length === 0 && <tr><td colSpan={5} className="py-6 text-center text-secondary">No transactions yet.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -145,7 +145,7 @@ export function AdminDashboard() {
           </div>
         </Card>
       </div>
-      {loading && <p className="text-sm text-[#213B52]">Loading dashboard...</p>}
+      {loading && <p className="text-sm text-secondary">Loading dashboard...</p>}
     </div>
   );
 }

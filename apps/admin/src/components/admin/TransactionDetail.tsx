@@ -28,18 +28,18 @@ export function TransactionDetail({ tx, onClose }: { tx: Transaction; onClose: (
   ];
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#061528]/50 p-4" role="dialog" aria-modal="true" aria-label="Transaction details">
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-navy/50 p-4" role="dialog" aria-modal="true" aria-label="Transaction details">
       <Card className="w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between gap-4">
           <CardHeader title="Transaction Details" subtitle={tx.transactionReference} className="mb-2" />
           <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close details">Close</Button>
         </div>
         <div className="mb-4"><Badge variant={tx.status === 'SUCCESS' ? 'success' : ['FAILED', 'CANCELLED', 'TIMEOUT'].includes(tx.status) ? 'danger' : 'pending'}>{tx.status}</Badge></div>
-        <dl className="divide-y divide-[#213B52]/15 text-sm">
+        <dl className="divide-y divide-secondary/15 text-sm">
           {rows.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-4 py-2">
-              <dt className="text-[#213B52]">{label}</dt>
-              <dd className="text-right font-medium text-[#061528] break-all">{value}</dd>
+              <dt className="text-secondary">{label}</dt>
+              <dd className="text-right font-medium text-navy break-all">{value}</dd>
             </div>
           ))}
         </dl>

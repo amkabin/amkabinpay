@@ -14,7 +14,7 @@ export function Spinner({ className, size = 'md', ...props }: SpinnerProps) {
 
   return (
     <svg
-      className={cn('animate-spin text-[#06CBF6]', sizes[size], className)}
+      className={cn('animate-spin text-cyan', sizes[size], className)}
       xmlns="http://www.w3.org/2000/svg"
       fill="none"
       viewBox="0 0 24 24"
@@ -41,7 +41,7 @@ export function Loading({ className, message = 'Processing...', ...props }: Load
       {...props}
     >
       <Spinner size="lg" />
-      <p className="text-sm text-[#213B52]">{message}</p>
+      <p className="text-sm text-secondary">{message}</p>
     </div>
   );
 }

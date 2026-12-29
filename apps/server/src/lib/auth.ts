@@ -13,7 +13,9 @@ export async function verifyPassword(password: string, hashValue: string): Promi
 }
 
 function sha256(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
+  // SESSION_SECRET is used as a pepper so session token hashes are bound to
+  // this deployment's secret, not to the token bytes alone.
+  return createHash('sha256').update(`${env.SESSION_SECRET}:${value}`).digest('hex');
 }
 
 export function generateSessionToken(): string {

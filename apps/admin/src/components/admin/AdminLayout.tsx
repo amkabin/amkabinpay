@@ -36,24 +36,24 @@ export function AdminLayout() {
 
   if (!ready) {
     return (
-      <div className="min-h-screen bg-[#F4F8FB] flex items-center justify-center">
+      <div className="min-h-screen bg-workspace flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-4 border-[#061528] border-t-[#06CBF6] rounded-full animate-spin" />
-          <p className="text-sm text-[#213B52]">Loading admin...</p>
+          <div className="w-8 h-8 border-4 border-navy border-t-cyan rounded-full animate-spin" />
+          <p className="text-sm text-secondary">Loading admin...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F8FB] text-[#061528]">
-      <header className="border-b border-[#213B52]/20 bg-white px-6 py-4 sticky top-0 z-10">
+    <div className="min-h-screen bg-workspace text-navy">
+      <header className="border-b border-secondary/20 bg-white px-6 py-4 sticky top-0 z-10">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMenuOpen((open) => !open)}
               aria-expanded={menuOpen}
-              className="md:hidden p-2 text-[#213B52] hover:bg-[#F4F8FB] rounded-md"
+              className="md:hidden p-2 text-secondary hover:bg-workspace rounded-md"
               aria-label="Toggle sidebar"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -61,19 +61,19 @@ export function AdminLayout() {
               </svg>
             </button>
             <img src="/brand/amkabin-logo.png" alt="Amkabin" className="h-8 w-auto object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-            <span className="font-bold text-lg text-[#061528]">Amkabin Admin</span>
+            <span className="font-bold text-lg text-navy">Amkabin Admin</span>
           </div>
           <div className="flex items-center gap-3 hidden md:flex">
             {admin && (
               <div className="hidden md:flex flex-col items-end">
-                <span className="text-sm font-medium text-[#061528]">{admin.fullName}</span>
-                <span className="text-xs text-[#213B52]">{admin.email}</span>
+                <span className="text-sm font-medium text-navy">{admin.fullName}</span>
+                <span className="text-xs text-secondary">{admin.email}</span>
               </div>
             )}
             <Badge variant={admin?.role === 'ADMIN' ? 'success' : 'neutral'} className="hidden md:inline">
               {admin?.role}
             </Badge>
-            <button onClick={handleLogout} className="text-sm font-medium text-[#EF4444] hover:underline px-3 py-1 rounded-md hover:bg-[#F4F8FB]">
+            <button onClick={handleLogout} className="text-sm font-medium text-failure hover:underline px-3 py-1 rounded-md hover:bg-workspace">
               Sign out
             </button>
           </div>
@@ -82,16 +82,16 @@ export function AdminLayout() {
 
       <div className="max-w-6xl mx-auto px-6 py-6">
         {menuOpen && (
-          <nav className="md:hidden mb-6 flex flex-col gap-1 bg-white border border-[#213B52]/20 rounded-lg p-3" aria-label="Admin navigation">
+          <nav className="md:hidden mb-6 flex flex-col gap-1 bg-white border border-secondary/20 rounded-lg p-3" aria-label="Admin navigation">
             {navItems.map((item) => (
               <Link key={item.to} to={item.to} onClick={() => setMenuOpen(false)}
-                className={`px-3 py-2 rounded-md text-sm font-medium ${location.pathname === item.to ? 'bg-[#061528] text-white' : 'text-[#213B52]'}`}>
+                className={`px-3 py-2 rounded-md text-sm font-medium ${location.pathname === item.to ? 'bg-navy text-white' : 'text-secondary'}`}>
                 {item.label}
               </Link>
             ))}
           </nav>
         )}
-        <aside className="hidden md:flex flex-col w-64 h-[calc(100vh-112px)] fixed left-0 top-16 bottom-0 border-r border-[#213B52]/20 bg-white">
+        <aside className="hidden md:flex flex-col w-64 h-[calc(100vh-112px)] fixed left-0 top-16 bottom-0 border-r border-secondary/20 bg-white">
           <div className="p-4">
             <nav className="space-y-1">
               {navItems.map((item) => {
@@ -102,16 +102,16 @@ export function AdminLayout() {
                     to={item.to}
                     className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                       active
-                        ? 'bg-[#061528] text-white'
-                        : 'text-[#213B52] hover:bg-[#F4F8FB] hover:text-[#061528]'
+                        ? 'bg-navy text-white'
+                        : 'text-secondary hover:bg-workspace hover:text-navy'
                     }`}
                   >
                     {item.label}
                   </Link>
                 );
               })}
-              <div className="mt-6 pt-4 border-t border-[#213B52]/20">
-                <button onClick={handleLogout} className="w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-[#EF4444] hover:bg-[#F4F8FB] rounded-md border border-transparent hover:border-[#EF4444]/20">
+              <div className="mt-6 pt-4 border-t border-secondary/20">
+                <button onClick={handleLogout} className="w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-failure hover:bg-workspace rounded-md border border-transparent hover:border-failure/20">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                   </svg>

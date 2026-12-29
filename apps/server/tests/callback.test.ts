@@ -102,8 +102,12 @@ describe('M-Pesa Callbacks', () => {
     expect(tx?.status).toBe('SUCCESS');
   });
 
-  it('processes a failed callback and marks the transaction FAILED', async () => {
+  it('processes a failed callback verified by STK Query and marks the transaction FAILED', async () => {
     const { default: app } = await import('../src/index.js');
+    mockFetch.mockImplementation(async (url: string) => {
+      if (String(url).includes('/oauth/v1/generate')) return json({ access_token: 'test-token', expires_in: '3600' });
+      return json({ ResponseCode: '0', ResultCode: '1', ResultDesc: 'Insufficient balance' });
+    });
     const res = await request(app).post('/api/callbacks/mpesa').send(failedCallback(checkoutRequestId));
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -111,7 +115,24 @@ describe('M-Pesa Callbacks', () => {
     const { prisma } = await import('../src/lib/prisma.js');
     const tx = await prisma.transaction.findUnique({ where: { checkoutRequestId }, include: { receipt: true } });
     expect(tx?.status).toBe('FAILED');
+    expect(tx?.resultCode).toBe(1);
     expect(tx?.receipt).toBeNull();
+  });
+
+  it('does not finalize a forged failure callback when STK Query has not confirmed failure', async () => {
+    const { default: app } = await import('../src/index.js');
+    // Daraja still reports the payment as pending/successful: the unsigned
+    // failure callback alone must never mark the transaction FAILED.
+    const res = await request(app).post('/api/callbacks/mpesa').send(failedCallback(checkoutRequestId));
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('PROCESSING');
+
+    const { prisma } = await import('../src/lib/prisma.js');
+    const tx = await prisma.transaction.findUnique({ where: { checkoutRequestId } });
+    expect(tx?.status).toBe('PENDING');
+
+    const real = await request(app).post('/api/callbacks/mpesa').send(successCallback(checkoutRequestId));
+    expect(real.body.data.status).toBe('SUCCESS');
   });
 
   it('never moves a terminal transaction back to SUCCESS', async () => {

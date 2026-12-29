@@ -17,7 +17,7 @@ export async function listCustomers(page = 1, pageSize = 20, search?: string) {
         phoneNumber: true,
         createdAt: true,
         transactions: {
-          select: { status: true, amount: true, createdAt: true, completedAt: true },
+          select: { status: true, amount: true, confirmedAmount: true, createdAt: true, completedAt: true },
         },
       },
     }),
@@ -32,7 +32,7 @@ export async function listCustomers(page = 1, pageSize = 20, search?: string) {
         phoneNumber: customer.phoneNumber,
         createdAt: customer.createdAt,
         successfulPayments: successful.length,
-        totalPaid: successful.reduce((sum, tx) => sum + toNumber(tx.amount), 0),
+        totalPaid: successful.reduce((sum, tx) => sum + toNumber(tx.confirmedAmount ?? tx.amount), 0),
         firstPaymentDate: dates[0] ?? null,
         lastPaymentDate: dates[dates.length - 1] ?? null,
       };

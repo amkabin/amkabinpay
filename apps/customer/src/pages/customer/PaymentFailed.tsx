@@ -22,17 +22,17 @@ export function PaymentFailed() {
     <div className="max-w-md mx-auto px-4 py-12">
       <div className="text-center mb-8">
         <img src="/brand/amkabin-logo.png" alt="Amkabin" className="h-14 mx-auto mb-4 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-        <div className="w-16 h-16 rounded-full bg-[#EF4444]/10 flex items-center justify-center text-[#EF4444] font-bold text-2xl mx-auto mb-4">!</div>
-        <h1 className="text-2xl font-bold text-[#061528]">Payment Not Completed</h1>
-        <p className="mt-2 text-[#213B52]">This M-Pesa payment was not confirmed as successful.</p>
+        <div className="w-16 h-16 rounded-full bg-failure/10 flex items-center justify-center text-failure font-bold text-2xl mx-auto mb-4">!</div>
+        <h1 className="text-2xl font-bold text-navy">Payment Not Completed</h1>
+        <p className="mt-2 text-secondary">This M-Pesa payment was not confirmed as successful.</p>
       </div>
       <Card>
         <CardHeader title="Details" subtitle="No receipt is issued unless M-Pesa confirms success." />
         <div className="space-y-3 text-sm">
           <Row label="Transaction Reference" value={transaction?.transactionReference || '—'} mono />
           <Row label="Amount" value={new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(amount)} />
-          <div className="flex justify-between"><span className="text-[#213B52]">Status</span><Badge variant="danger">{transaction?.status || 'FAILED'}</Badge></div>
-          {transaction?.resultDescription && <p className="pt-3 border-t border-[#213B52]/20 text-[#213B52]">{transaction.resultDescription}</p>}
+          <div className="flex justify-between"><span className="text-secondary">Status</span><Badge variant="danger">{transaction?.status || 'FAILED'}</Badge></div>
+          {transaction?.resultDescription && <p className="pt-3 border-t border-secondary/20 text-secondary">{transaction.resultDescription}</p>}
         </div>
       </Card>
       <div className="mt-8 flex gap-2 justify-center">
@@ -42,6 +42,6 @@ export function PaymentFailed() {
   );
 }
 function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return <div className="flex justify-between gap-4"><span className="text-[#213B52]">{label}</span><span className={mono ? 'font-mono text-[#061528] text-right' : 'font-semibold text-[#061528] text-right'}>{value}</span></div>;
+  return <div className="flex justify-between gap-4"><span className="text-secondary">{label}</span><span className={mono ? 'font-mono text-navy text-right' : 'font-semibold text-navy text-right'}>{value}</span></div>;
 }
 export default PaymentFailed;

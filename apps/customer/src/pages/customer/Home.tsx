@@ -26,8 +26,8 @@ export function Home() {
     <div className="max-w-md mx-auto px-4 py-12">
       <div className="text-center mb-8">
         <img src="/brand/amkabin-logo.png" alt="Amkabin" className="h-16 mx-auto mb-4 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-        <h1 className="text-2xl font-bold text-[#061528]">Pay with M-Pesa</h1>
-        <p className="mt-2 text-[#213B52]">Enter your Safaricom phone number to receive an STK prompt.</p>
+        <h1 className="text-2xl font-bold text-navy">Pay with M-Pesa</h1>
+        <p className="mt-2 text-secondary">Enter your Safaricom phone number to receive an STK prompt.</p>
       </div>
       <Card>
         <CardHeader title="Phone Number" subtitle="You will confirm the payment on your phone." />
@@ -37,7 +37,7 @@ export function Home() {
           <Button type="submit" variant="primary" className="w-full">Continue</Button>
         </form>
       </Card>
-      <p className="mt-6 text-center text-xs text-[#213B52]">Powered by Safaricom Daraja</p>
+      <p className="mt-6 text-center text-xs text-secondary">Powered by Safaricom Daraja</p>
     </div>
   );
 }
