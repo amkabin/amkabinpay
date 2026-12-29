@@ -80,7 +80,7 @@ export function AdminLayout() {
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-6 py-6">
+      <div className="max-w-full px-6 py-6">
         {menuOpen && (
           <nav className="md:hidden mb-6 flex flex-col gap-1 bg-white border border-secondary/20 rounded-lg p-3" aria-label="Admin navigation">
             {navItems.map((item) => (
