@@ -9,6 +9,8 @@ import {
 import { getTransaction } from '../services/payment.service.js';
 import { reconcilePending } from '../services/payment.reconcile.js';
 import { parseBody } from '../lib/http.js';
+import { parseEatDate } from '../lib/dates.js';
+import { getSystemMonitoring } from '../services/admin.monitoring.js';
 import { adminTransactionsQuerySchema, dateRangeSchema } from '../lib/validation.js';
 
 const router = express.Router();
@@ -20,8 +22,8 @@ function adminId(req: Request): string | undefined {
 function range(req: Request) {
   const r = parseBody(dateRangeSchema, req.query);
   return {
-    from: r.from ? new Date(`${r.from}T00:00:00.000Z`) : undefined,
-    to: r.to ? new Date(`${r.to}T23:59:59.999Z`) : undefined,
+    from: r.from ? parseEatDate(r.from) : undefined,
+    to: r.to ? parseEatDate(r.to, true) : undefined,
   };
 }
 
@@ -32,11 +34,12 @@ router.get('/dashboard/stats', async (req: Request, res: Response) => {
 router.get('/dashboard/series', async (req: Request, res: Response) => {
   const bounds = range(req);
   const mode = req.query.mode === 'week' || req.query.mode === 'month' ? req.query.mode : 'day';
-  const [series, distribution] = await Promise.all([
+  const [breakdowns, distribution, monitoring] = await Promise.all([
     getRevenueSeries(bounds, mode),
     getStatusDistribution(bounds),
+    getSystemMonitoring(),
   ]);
-  res.json({ success: true, data: { series, distribution, mode } });
+  res.json({ success: true, data: { ...breakdowns, distribution, mode, ...monitoring } });
 });
 
 router.get('/transactions', async (req: Request, res: Response) => {

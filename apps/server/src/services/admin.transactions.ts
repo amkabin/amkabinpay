@@ -2,13 +2,14 @@ import { prisma } from '../lib/prisma.js';
 import type { z } from 'zod';
 import type { adminTransactionsQuerySchema } from '../lib/validation.js';
 import { rangeWhere, type DateRange } from './admin.analytics.js';
+import { parseEatDate } from '../lib/dates.js';
 
 export type TransactionQuery = z.infer<typeof adminTransactionsQuerySchema>;
 
 export async function listTransactions(query: TransactionQuery) {
   const range: DateRange = {
-    from: query.from ? new Date(`${query.from}T00:00:00.000Z`) : undefined,
-    to: query.to ? new Date(`${query.to}T23:59:59.999Z`) : undefined,
+    from: query.from ? parseEatDate(query.from) : undefined,
+    to: query.to ? parseEatDate(query.to, true) : undefined,
   };
   const search = query.search?.trim();
   const where = {
