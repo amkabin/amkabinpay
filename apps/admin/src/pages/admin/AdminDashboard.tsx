@@ -2,26 +2,34 @@ import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardHeader } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
-import { LineChart, DonutChart, BarChart, type SeriesPoint, type StatusSlice } from '../../components/charts';
+import { DateRangeFilter } from '../../components/DateRangeFilter';
+import { LineChart, DonutChart, BarChart, SuccessRateChart, type SeriesPoint, type StatusSlice } from '../../components/charts';
 import { api } from '../../lib/api';
 import type { Transaction, ApiEnvelope } from '../../lib/api';
+import { formatKes, presetRange, rangeParams, type DateFilter } from '../../lib/dates';
 
 interface DashboardStats {
   totalAttempts: number;
-  totalRevenue: number;
+  totalTransactions: number;
+  totalSuccessfulVolume: number;
+  todaySuccessfulVolume: number;
+  weekSuccessfulVolume: number;
+  monthSuccessfulVolume: number;
   successfulTransactions: number;
   failedTransactions: number;
+  cancelledTransactions: number;
+  timeoutTransactions: number;
   pendingTransactions: number;
   uniqueCustomers: number;
   successRate: number;
+  failureRate: number;
+  averageSuccessfulAmount: number;
   recentTransactions: Transaction[];
 }
 
 export function AdminDashboard() {
-  const [from, setFrom] = React.useState('');
-  const [to, setTo] = React.useState('');
+  const [filter, setFilter] = React.useState<DateFilter>(() => presetRange('30d'));
   const [stats, setStats] = React.useState<DashboardStats | null>(null);
   const [series, setSeries] = React.useState<SeriesPoint[]>([]);
   const [distribution, setDistribution] = React.useState<StatusSlice[]>([]);
@@ -29,9 +37,7 @@ export function AdminDashboard() {
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    const params = new URLSearchParams();
-    if (from) params.set('from', from);
-    if (to) params.set('to', to);
+    const params = rangeParams(filter);
     setLoading(true);
     Promise.all([
       api.get<ApiEnvelope<DashboardStats>>(`/admin/dashboard/stats?${params}`),
@@ -45,7 +51,7 @@ export function AdminDashboard() {
       })
       .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load dashboard.'))
       .finally(() => setLoading(false));
-  }, [from, to]);
+  }, [filter]);
 
   return (
     <div className="space-y-6">
@@ -54,13 +60,7 @@ export function AdminDashboard() {
           <h1 className="text-xl font-bold text-[#061528]">Dashboard</h1>
           <p className="text-[#213B52]">Overview of payment activity.</p>
         </div>
-        <div className="flex gap-2">
-          <Input label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Input label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          <Button variant="outline" onClick={() => { setFrom(''); setTo(''); }} className="h-10 px-4">
-            Reset
-          </Button>
-        </div>
+        <DateRangeFilter filter={filter} onChange={setFilter} />
       </div>
       {error && <p className="text-sm text-[#EF4444]">{error}</p>}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -82,22 +82,38 @@ export function AdminDashboard() {
             <BarChart points={series} />
           </div>
         </Card>
+        <Card className="lg:col-span-3">
+          <CardHeader title="Success-rate trend" subtitle="Verified successful share per period." />
+          <div className="h-48 w-full">
+            <SuccessRateChart points={series} />
+          </div>
+        </Card>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {stats && [
-          { label: 'Total Revenue', value: `KES ${stats.totalRevenue.toLocaleString()}`, variant: 'success' },
-          { label: 'Successful', value: String(stats.successfulTransactions), variant: 'success' },
-          { label: 'Pending', value: String(stats.pendingTransactions), variant: 'pending' },
-          { label: 'Failed', value: String(stats.failedTransactions), variant: 'danger' },
-          { label: 'Customers', value: String(stats.uniqueCustomers), variant: 'neutral' },
-          { label: 'Success Rate', value: `${stats.successRate}%`, variant: 'neutral' },
-        ].map((stat) => (
-          <Card key={stat.label}>
-            <CardHeader title={stat.label} />
-            <div className="mt-2 text-3xl font-bold text-[#061528]">{stat.value}</div>
-          </Card>
-        ))}
-      </div>
+      {stats && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { label: 'Total Transactions', value: String(stats.totalTransactions) },
+            { label: 'Successful', value: String(stats.successfulTransactions) },
+            { label: 'Failed', value: String(stats.failedTransactions) },
+            { label: 'Cancelled', value: String(stats.cancelledTransactions) },
+            { label: 'Timed Out', value: String(stats.timeoutTransactions) },
+            { label: 'Pending', value: String(stats.pendingTransactions) },
+            { label: 'Total Successful Volume', value: formatKes(stats.totalSuccessfulVolume) },
+            { label: "Today's Successful Volume", value: formatKes(stats.todaySuccessfulVolume) },
+            { label: "This Week's Volume", value: formatKes(stats.weekSuccessfulVolume) },
+            { label: "This Month's Volume", value: formatKes(stats.monthSuccessfulVolume) },
+            { label: 'Success Rate', value: `${stats.successRate}%` },
+            { label: 'Failure Rate', value: `${stats.failureRate}%` },
+            { label: 'Avg Successful Amount', value: formatKes(stats.averageSuccessfulAmount) },
+            { label: 'Unique Customers', value: String(stats.uniqueCustomers) },
+          ].map((stat) => (
+            <Card key={stat.label} className="p-4">
+              <p className="text-xs font-medium text-[#213B52]">{stat.label}</p>
+              <p className="mt-2 text-xl font-bold text-[#061528]">{stat.value}</p>
+            </Card>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <CardHeader title="Recent Transactions" subtitle="Latest payment activity." />

@@ -7,6 +7,7 @@ export interface SeriesPoint {
   successful: number;
   failed: number;
   pending: number;
+  successRate: number;
 }
 
 export function LineChart({ points }: { points: SeriesPoint[] }) {
@@ -90,6 +91,61 @@ export function DonutChart({ slices }: { slices: StatusSlice[] }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+export interface LabeledValue { label: string; value: number }
+
+export function HorizontalBars({ rows, ariaLabel }: { rows: LabeledValue[]; ariaLabel: string }) {
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <div className="space-y-2" role="img" aria-label={ariaLabel}>
+      {rows.map((row) => (
+        <div key={row.label} className="flex items-center gap-3 text-xs">
+          <span className="w-32 shrink-0 text-secondary truncate">{row.label}</span>
+          <div className="flex-1 bg-[#F4F8FB] rounded h-4 overflow-hidden">
+            <div className="h-full bg-[#061528]" style={{ width: `${(row.value / max) * 100}%` }} />
+          </div>
+          <span className="w-10 text-right font-medium text-navy">{row.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function HourlyChart({ hours }: { hours: Array<{ hour: number; count: number }> }) {
+  const max = Math.max(...hours.map((h) => h.count), 1);
+  return (
+    <div className="flex items-end gap-1 h-40" role="img" aria-label="Hourly transaction activity">
+      {hours.map((h) => (
+        <div key={h.hour} className="flex-1 flex flex-col items-center gap-1" title={`${String(h.hour).padStart(2, '0')}:00 EAT — ${h.count}`}>
+          <div className="w-full bg-[#06CBF6] rounded-t" style={{ height: `${Math.max((h.count / max) * 120, 1)}px` }} />
+          <span className="text-[10px] text-secondary">{h.hour % 6 === 0 ? h.hour : ''}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SuccessRateChart({ points }: { points: Array<{ label: string; successRate: number }> }) {
+  if (!points.length) return <Empty />;
+  const width = 600;
+  const height = 160;
+  const pad = 28;
+  const coords = points.map((p, i) => ({
+    x: pad + (i * (width - pad * 2)) / Math.max(points.length - 1, 1),
+    y: height - pad - (p.successRate / 100) * (height - pad * 2),
+    label: p.label,
+  }));
+  const path = coords.map((c, i) => `${i ? 'L' : 'M'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto" role="img" aria-label="Payment success rate trend">
+      <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} stroke="#213B52" strokeOpacity="0.3" />
+      <path d={path} fill="none" stroke="#10B981" strokeWidth="2.5" />
+      {coords.map((c) => <circle key={c.label} cx={c.x} cy={c.y} r="3" fill="#061528" />)}
+      <text x={pad} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
+      <text x={width - pad} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
+    </svg>
   );
 }
 
