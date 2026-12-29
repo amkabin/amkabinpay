@@ -80,3 +80,112 @@ npm run db:seed      # provision initial admin from env
 - Admin login uses bcrypt hashes, HTTP-only sessions backed by `Session` tokens (SHA-256 hashed at rest, 8-hour expiry), login rate limiting and `X-CSRF-Token` double-submit protection on cookie-authenticated mutations.
 - Production uses `SameSite=None; Secure` so the separate admin frontend on a different HTTPS subdomain can send credentials cross-origin; CORS is restricted to `FRONTEND_URL` and `ADMIN_URL`.
 - KPI definitions: volume is the sum of `confirmedAmount` (fallback `amount`) for `SUCCESS` only; `FAILED`, `CANCELLED`, `TIMEOUT` and `PENDING`/`PROCESSING` are counted separately; success/failure rates and averages are computed over the selected range, while today/week/month volumes are always current in EAT.
+
+## Public Deployment
+
+AmkabinPay is deployed with free-tier services and provider subdomains — no custom domain required. The backend stays as Express + TypeScript + Prisma (it is **not** migrated to Cloudflare Workers, because the standard pg driver, `pdfkit`, and Express `app.listen` are incompatible with Workers).
+
+### Hosting architecture
+
+| Component | Provider | Public URL (example) |
+|---|---|---|
+| Customer frontend | Cloudflare Pages | `https://amkabinpay.pages.dev` |
+| Admin frontend | Cloudflare Pages | `https://amkabinpay-admin.pages.dev` |
+| Backend API | Render | `https://amkabin-pay-api.onrender.com` |
+| PostgreSQL | Neon | `*.neon.tech` |
+| Uptime monitoring | UptimeRobot | — |
+
+Subdomain availability must be confirmed when you create the Pages projects.
+
+### Required accounts (create these yourself)
+
+- **Cloudflare** — for two Pages projects (customer, admin)
+- **Render** — for the backend web service
+- **Neon** — for the PostgreSQL database
+- **UptimeRobot** — for uptime monitoring
+- **Safaricom Daraja developer portal** — for sandbox callback URL registration (credentials unchanged)
+
+### Neon database setup
+
+1. Create a Neon project and a database.
+2. Copy the **pooled** connection string (`...-pooler...`) as `DATABASE_URL` for application runtime.
+3. Copy the **direct** (non-pooled) connection string as `DIRECT_URL` for Prisma migrations (DDL cannot run through PgBouncer).
+4. Never expose either value in source control.
+
+### Render backend deployment
+
+1. Create a new **Web Service** on Render, connect the GitHub repo, and apply `render.yaml` (or create the service manually with the same settings).
+2. Build command: `npm install --include=dev && npx prisma generate --schema apps/server/prisma/schema.prisma && npm --workspace apps/server run build`
+3. Start command: `npm --workspace apps/server run start`
+4. Health check path: `/health` (returns HTTP 200, read-only, does not initiate payments or modify transactions).
+5. Set all backend environment variables (see table below) as manual env vars / secrets in Render. Mark sensitive values as secret.
+6. In the Render shell, run:
+   - `npx prisma generate --schema apps/server/prisma/schema.prisma`
+   - `npx prisma migrate deploy --schema apps/server/prisma/schema.prisma`
+   - `npx tsx prisma/seed.ts`
+7. The seed command creates the initial admin from `ADMIN_EMAIL` and `ADMIN_INITIAL_PASSWORD`. The password is not logged.
+
+### Cloudflare Pages frontend deployment
+
+Create one Pages project per app, connect the same GitHub repo:
+
+- **Customer**: build command `npm install --include=dev && npm --workspace apps/customer run build`, publish directory `apps/customer/dist`, env var `VITE_API_URL=https://<render-api>.onrender.com/api`
+- **Admin**: build command `npm install --include=dev && npm --workspace apps/admin run build`, publish directory `apps/admin/dist`, env var `VITE_API_URL=https://<render-api>.onrender.com/api`
+
+Both apps must point at the same backend so they share one database and payment flow.
+
+### Environment variables
+
+| Variable | Where | Notes |
+|---|---|---|
+| `NODE_ENV` | Backend | `production` |
+| `PORT` | Backend | Render supplies this |
+| `DATABASE_URL` | Backend + Neon | Pooled Neon connection string (runtime) |
+| `DIRECT_URL` | Backend + Neon | Direct Neon connection string (migrations only) |
+| `FRONTEND_URL` | Backend | Customer Pages URL (CORS allowlist) |
+| `ADMIN_URL` | Backend | Admin Pages URL (CORS allowlist) |
+| `DARAJA_ENVIRONMENT` | Backend | `sandbox` |
+| `DARAJA_CONSUMER_KEY` | Backend secret | Existing sandbox key, unchanged |
+| `DARAJA_CONSUMER_SECRET` | Backend secret | Existing sandbox secret, unchanged |
+| `DARAJA_SHORTCODE` | Backend | Sandbox shortcode |
+| `DARAJA_PASSKEY` | Backend secret | Existing sandbox passkey, unchanged |
+| `DARAJA_TRANSACTION_TYPE` | Backend | `CustomerPayBillOnline` |
+| `MAX_PAYMENT_AMOUNT` | Backend | `250000` |
+| `DARAJA_CALLBACK_URL` | Backend + Daraja portal | `https://<render-api>.onrender.com/api/callbacks/mpesa`; register in the Daraja developer portal |
+| `SESSION_SECRET` | Backend secret | 32+ random characters |
+| `ADMIN_EMAIL` | Backend | Initial admin email |
+| `ADMIN_INITIAL_PASSWORD` | Backend secret | 12+ characters, used once by `db:seed` |
+| `COMPANY_NAME`, `COMPANY_EMAIL`, `COMPANY_PHONE`, `COMPANY_ADDRESS` | Backend | Shown on receipts |
+| `VITE_API_URL` | Customer + Admin Pages | Backend API URL ending in `/api` |
+
+Never commit `.env` or credentials. `.env` is gitignored; `.env.example` is committed without real values.
+
+### Daraja sandbox callback
+
+The callback route is `POST /api/callbacks/mpesa` on the backend. Set `DARAJA_CALLBACK_URL` to `https://<render-api>.onrender.com/api/callbacks/mpesa` and register that same URL in the Safaricom Daraja developer portal for your sandbox app. Do not use `localhost` or a tunnel as the permanent callback URL. Do not claim the callback is registered until you have done it in the portal.
+
+### Uptime monitoring (UptimeRobot)
+
+1. Create a UptimeRobot monitor (HTTP type) targeting `https://<render-api>.onrender.com/health`.
+2. Use the shortest interval available on your UptimeRobot plan (free plan is typically 5 minutes).
+3. Configure downtime notifications (email) in UptimeRobot.
+4. The `/health` endpoint is read-only: it never initiates payments or modifies transactions.
+
+### Render inactivity and Neon cold start limitations
+
+- **Render free tier**: web services can spin down after a period of inactivity. External monitoring (e.g. UptimeRobot every 5 minutes) may keep the service awake, but this is not guaranteed by Render. The first request after spin-down has a cold start (tens of seconds). The monitoring system remains useful for detecting downtime even when the service sleeps.
+- **Neon free tier**: compute can suspend after inactivity, causing a cold start (typically under a second to a few seconds) on the first database query. Consider disabling scale-to-zero or setting a minimum compute in Neon if you need lower latency for payment processing.
+- **Paid upgrade**: if you need guaranteed availability, upgrade the Render web service to a paid type (no spin-down) and/or Neon to a paid compute with scale-to-zero disabled.
+
+Do not implement mechanisms intended to bypass provider restrictions. Monitoring is for downtime detection, not for guaranteeing uptime on free infrastructure.
+
+## Verification before declaring readiness
+
+Run locally (or after deploy):
+```
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+Then test the public URLs: API health, customer payment initiation, admin login/dashboard, database connectivity, Daraja sandbox STK Push, callback processing, idempotency, receipt generation, and uptime monitor alerting. Do not simulate successful payments or claim a real callback test succeeded without evidence.

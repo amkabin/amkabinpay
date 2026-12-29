@@ -1,21 +1,30 @@
 # Render deployment blueprint for Amkabin Pay.
 # Creates: backend web service (Express), customer static site (Vite),
-# admin static site (Vite), and a managed PostgreSQL database on Render.
+# admin static site (Vite).
+#
+# The PostgreSQL database is hosted externally on Neon (not created by this
+# blueprint). Create a Neon project, then set DATABASE_URL (pooled) and
+# DIRECT_URL (direct, for migrations) as manual env vars on the API service.
 #
 # After applying this blueprint, set the following env vars in the Render
 # dashboard for the amkabin-pay-api service (values marked "set manually"):
-#   DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, DARAJA_PASSKEY,
-#   DARAJA_CALLBACK_URL, SESSION_SECRET, ADMIN_EMAIL, ADMIN_INITIAL_PASSWORD,
-#   ADMIN_URL, FRONTEND_URL, BACKEND_URL
+#   DATABASE_URL, DIRECT_URL, DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET,
+#   DARAJA_PASSKEY, DARAJA_CALLBACK_URL, SESSION_SECRET, ADMIN_EMAIL,
+#   ADMIN_INITIAL_PASSWORD, ADMIN_URL, FRONTEND_URL
 #
 # Set VITE_API_URL on both customer and admin static sites to the backend URL:
 #   https://amkabin-pay-api.onrender.com/api
-# Set ADMIN_URL on the API service to the admin static site URL and FRONTEND_URL
-# to the customer static site URL so the CORS allowlist matches the deployed origins.
+#
+# Set ADMIN_URL on the API service to the admin static site URL and
+# FRONTEND_URL to the customer static site URL so the CORS allowlist matches
+# the deployed origins.
 #
 # Then open the Render shell for the API service and run:
+#   npx prisma generate --schema apps/server/prisma/schema.prisma
+#   npx prisma migrate deploy --schema apps/server/prisma/schema.prisma
 #   npx tsx prisma/seed.ts
-# to provision the initial administrator.
+# to generate the Prisma client, apply migrations, and provision the initial
+# administrator.
 
 services:
   - type: web
@@ -23,18 +32,16 @@ services:
     env: node
     rootDir: .
     buildCommand: npm install --include=dev && npx prisma generate --schema apps/server/prisma/schema.prisma && npm --workspace apps/server run build
-    startCommand: npx prisma migrate deploy --schema apps/server/prisma/schema.prisma && npm --workspace apps/server run start
+    startCommand: npm --workspace apps/server run start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        fromDatabase:
-          name: amkabin-pay-db
-          property: connectionString
-      - key: FRONTEND_URL
         sync: false
-      - key: BACKEND_URL
+      - key: DIRECT_URL
+        sync: false
+      - key: FRONTEND_URL
         sync: false
       - key: ADMIN_URL
         sync: false
@@ -86,8 +93,3 @@ services:
     envVars:
       - key: VITE_API_URL
         sync: false
-
-databases:
-  - name: amkabin-pay-db
-    plan: free
-    region: frankfurt

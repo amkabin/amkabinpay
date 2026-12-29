@@ -7,6 +7,9 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
   ADMIN_URL: z.string().url().default('http://localhost:5174'),
   DATABASE_URL: z.string().min(1),
+  // Direct (non-pooled) connection for Prisma migrations. Falls back to
+  // DATABASE_URL for dev/test where a single Postgres instance is used.
+  DIRECT_URL: z.string().default(''),
   DARAJA_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
   DARAJA_CONSUMER_KEY: z.string().default(''),
   DARAJA_CONSUMER_SECRET: z.string().default(''),
@@ -32,6 +35,12 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+// Direct URL falls back to DATABASE_URL in dev/test (single Postgres
+// instance). Production on Neon sets a distinct direct URL for migrations.
+if (!env.DIRECT_URL) {
+  env.DIRECT_URL = env.DATABASE_URL;
+}
 
 export const isProduction = env.NODE_ENV === 'production';
 export const isTest = env.NODE_ENV === 'test';
