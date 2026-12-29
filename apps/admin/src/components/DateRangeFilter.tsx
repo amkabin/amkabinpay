@@ -25,21 +25,50 @@ export function DateRangeFilter({
     if (next !== 'custom') onChange(presetRange(next));
   };
 
+  const isCustom = filter.from || filter.to;
+
   return (
-    <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Date range">
-      {PRESETS.map((item) => (
-        <Button
-          key={item.key}
-          type="button"
-          size="sm"
-          variant={preset === item.key ? 'primary' : 'outline'}
-          onClick={() => selectPreset(item.key)}
-        >
-          {item.label}
-        </Button>
-      ))}
-      <Input label="From" type="date" value={filter.from} onChange={(e) => { setPreset('custom'); onChange({ ...filter, from: e.target.value }); }} className="w-40" />
-      <Input label="To" type="date" value={filter.to} onChange={(e) => { setPreset('custom'); onChange({ ...filter, to: e.target.value }); }} className="w-40" />
+    <div className="flex items-end gap-2 md:flex-nowrap flex-wrap" role="group" aria-label="Date range">
+      <div className="flex flex-wrap items-end gap-1">
+        {PRESETS.map((item) => (
+          <Button
+            key={item.key}
+            type="button"
+            size="sm"
+            variant={
+              preset === item.key || (item.key === 'custom' && isCustom)
+                ? 'primary'
+                : 'outline'
+            }
+            onClick={() => selectPreset(item.key)}
+            className="shrink-0"
+          >
+            {item.label}
+          </Button>
+        ))}
+      </div>
+      <div className="flex items-end gap-1 flex-shrink-0">
+        <Input
+          label="From"
+          type="date"
+          value={filter.from ?? ''}
+          onChange={(e) => {
+            setPreset('custom');
+            onChange({ ...filter, from: e.target.value });
+          }}
+          className="w-[140px] md:w-auto"
+        />
+        <Input
+          label="To"
+          type="date"
+          value={filter.to ?? ''}
+          onChange={(e) => {
+            setPreset('custom');
+            onChange({ ...filter, to: e.target.value });
+          }}
+          className="w-[140px] md:w-auto"
+        />
+      </div>
     </div>
   );
 }

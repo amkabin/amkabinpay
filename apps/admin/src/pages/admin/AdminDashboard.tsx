@@ -55,12 +55,14 @@ export function AdminDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-navy">Dashboard</h1>
           <p className="text-secondary">Overview of payment activity.</p>
         </div>
-        <DateRangeFilter filter={filter} onChange={setFilter} />
+        <div className="flex items-end gap-2">
+          <DateRangeFilter filter={filter} onChange={setFilter} />
+        </div>
       </div>
       {error && <p className="text-sm text-failure">{error}</p>}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

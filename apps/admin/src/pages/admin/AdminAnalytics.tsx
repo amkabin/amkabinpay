@@ -44,7 +44,7 @@ export function AdminAnalytics() {
     <div className="space-y-6">
       <div className="space-y-3">
         <div><h1 className="text-xl font-bold text-navy">Analytics &amp; Reports</h1><p className="text-secondary">Real transaction data and operational health (times in EAT).</p></div>
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3 w-full">
           <DateRangeFilter filter={filter} onChange={setFilter} />
           <div>
             <label className="block text-sm font-medium text-navy mb-1" htmlFor="bucket-mode">Group by</label>
