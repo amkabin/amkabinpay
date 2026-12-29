@@ -10,8 +10,8 @@ export interface SeriesPoint {
   successRate: number;
 }
 
-const CHART_HEIGHT = 150;
-const CHART_PAD = { left: 34, right: 16, top: 10, bottom: 20 };
+const CHART_HEIGHT = 60;
+const CHART_PAD = { left: 28, right: 12, top: 6, bottom: 14 };
 
 function formatAxisValue(v: number): string {
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
@@ -21,7 +21,7 @@ function formatAxisValue(v: number): string {
 
 export function LineChart({ points }: { points: SeriesPoint[] }) {
   if (!points.length) return <Empty />;
-  const width = points.length === 1 ? 220 : 480;
+  const width = 100;
   const height = CHART_HEIGHT;
   const max = Math.max(...points.map((p) => p.amount), 1);
   const plotWidth = width - CHART_PAD.left - CHART_PAD.right;
@@ -34,18 +34,16 @@ export function LineChart({ points }: { points: SeriesPoint[] }) {
   }));
   const path = coords.map((c, i) => `${i ? 'L' : 'M'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
   return (
-    <div className="w-full h-[150px]">
+    <div className="w-full h-[120px]">
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" role="img" aria-label="Revenue trend">
         <line x1={CHART_PAD.left} y1={height - CHART_PAD.bottom} x2={width - CHART_PAD.right} y2={height - CHART_PAD.bottom} stroke="#213B52" strokeOpacity="0.2" />
         <path d={path} fill="none" stroke="#06CBF6" strokeWidth="2" />
         {coords.map((c) => (
-          <circle key={c.label} cx={c.x} cy={c.y} r="3" fill="#061528" />
+          <circle key={c.label} cx={c.x} cy={c.y} r="2" fill="#061528" />
         ))}
-        {/* Axis labels */}
-        <text x={CHART_PAD.left} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
-        <text x={width - CHART_PAD.right} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
-        <text x={CHART_PAD.left} y={CHART_PAD.top - 4} fontSize="10" fill="#213B52" textAnchor="start">{formatAxisValue(max)}</text>
-        <text x={CHART_PAD.left} y={height - CHART_PAD.bottom - plotHeight / 2} fontSize="10" fill="#213B52" textAnchor="start" dominantBaseline="middle">{formatAxisValue(max / 2)}</text>
+        <text x={CHART_PAD.left} y={height - 2} fontSize="9" fill="#213B52">{points.at(0)?.label}</text>
+        <text x={width - CHART_PAD.right} y={height - 2} fontSize="9" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
+        <text x={CHART_PAD.left} y={CHART_PAD.top - 2} fontSize="9" fill="#213B52" textAnchor="start">{formatAxisValue(max)}</text>
       </svg>
     </div>
   );
@@ -53,24 +51,24 @@ export function LineChart({ points }: { points: SeriesPoint[] }) {
 
 export function BarChart({ points }: { points: SeriesPoint[] }) {
   if (!points.length) return <Empty />;
-  const width = points.length === 1 ? 220 : 480;
+  const width = 100;
   const height = CHART_HEIGHT;
   const max = Math.max(...points.map((p) => p.count), 1);
   const plotWidth = width - CHART_PAD.left - CHART_PAD.right;
   const plotHeight = height - CHART_PAD.top - CHART_PAD.bottom;
   const slot = plotWidth / points.length;
   return (
-    <div className="w-full h-[150px]">
+    <div className="w-full h-[120px]">
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" role="img" aria-label="Transaction volumes">
         <line x1={CHART_PAD.left} y1={height - CHART_PAD.bottom} x2={width - CHART_PAD.right} y2={height - CHART_PAD.bottom} stroke="#213B52" strokeOpacity="0.2" />
         {points.map((p, i) => {
           const barHeight = ((p.count / max) * plotHeight);
-          const bx = CHART_PAD.left + i * slot + slot * 0.25;
-          return <rect key={p.label} x={bx} y={height - CHART_PAD.bottom - barHeight} width={slot * 0.5} height={barHeight} fill="#061528" />;
+          const bx = CHART_PAD.left + i * slot + slot * 0.3;
+          return <rect key={p.label} x={bx} y={height - CHART_PAD.bottom - barHeight} width={slot * 0.4} height={barHeight} fill="#061528" />;
         })}
-        <text x={CHART_PAD.left} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
-        <text x={width - CHART_PAD.right} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
-        <text x={CHART_PAD.left} y={CHART_PAD.top - 4} fontSize="10" fill="#213B52" textAnchor="start">{max}</text>
+        <text x={CHART_PAD.left} y={height - 2} fontSize="9" fill="#213B52">{points.at(0)?.label}</text>
+        <text x={width - CHART_PAD.right} y={height - 2} fontSize="9" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
+        <text x={CHART_PAD.left} y={CHART_PAD.top - 2} fontSize="9" fill="#213B52" textAnchor="start">{max}</text>
       </svg>
     </div>
   );
@@ -85,20 +83,20 @@ const COLORS: Record<string, string> = {
 export function DonutChart({ slices }: { slices: StatusSlice[] }) {
   const total = slices.reduce((sum, slice) => sum + slice.count, 0);
   if (!total) return <Empty />;
-  const radius = 44;
-  const centerX = 56;
-  const centerY = 56;
+  const radius = 18;
+  const centerX = 22;
+  const centerY = 22;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
   return (
     <div className="flex flex-col items-center gap-3">
-      <svg viewBox={`0 0 ${centerX * 2} ${centerY * 2}`} className="h-32 w-32" role="img" aria-label="Transaction status distribution">
-        <circle cx={centerX} cy={centerY} r={radius} fill="none" stroke="#F4F8FB" strokeWidth="8" />
+      <svg viewBox={`0 0 ${centerX * 2} ${centerY * 2}`} className="h-28 w-28" role="img" aria-label="Transaction status distribution">
+        <circle cx={centerX} cy={centerY} r={radius} fill="none" stroke="#F4F8FB" strokeWidth="3" />
         {slices.map((slice) => {
           const length = (slice.count / total) * circumference;
           const element = (
             <circle key={slice.status} cx={centerX} cy={centerY} r={radius} fill="none"
-              stroke={COLORS[slice.status] ?? '#213B52'} strokeWidth="8"
+              stroke={COLORS[slice.status] ?? '#213B52'} strokeWidth="3"
               strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}
               transform="rotate(-90 ${centerX} ${centerY})" />
           );
@@ -156,7 +154,7 @@ export function HourlyChart({ hours }: { hours: Array<{ hour: number; count: num
 
 export function SuccessRateChart({ points }: { points: Array<{ label: string; successRate: number }> }) {
   if (!points.length) return <Empty />;
-  const width = points.length === 1 ? 220 : 480;
+  const width = 100;
   const height = CHART_HEIGHT;
   const plotWidth = width - CHART_PAD.left - CHART_PAD.right;
   const plotHeight = height - CHART_PAD.top - CHART_PAD.bottom;
@@ -168,16 +166,16 @@ export function SuccessRateChart({ points }: { points: Array<{ label: string; su
   }));
   const path = coords.map((c, i) => `${i ? 'L' : 'M'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
   return (
-    <div className="w-full h-[150px]">
+    <div className="w-full h-[120px]">
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" role="img" aria-label="Payment success rate trend">
         <line x1={CHART_PAD.left} y1={height - CHART_PAD.bottom} x2={width - CHART_PAD.right} y2={height - CHART_PAD.bottom} stroke="#213B52" strokeOpacity="0.2" />
         <path d={path} fill="none" stroke="#10B981" strokeWidth="2" />
         {coords.map((c) => (
-          <circle key={c.label} cx={c.x} cy={c.y} r="3" fill="#061528" />
+          <circle key={c.label} cx={c.x} cy={c.y} r="2" fill="#061528" />
         ))}
-        <text x={CHART_PAD.left} y={height - 6} fontSize="10" fill="#213B52">{points.at(0)?.label}</text>
-        <text x={width - CHART_PAD.right} y={height - 6} fontSize="10" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
-        <text x={CHART_PAD.left} y={CHART_PAD.top - 4} fontSize="10" fill="#213B52" textAnchor="start">100%</text>
+        <text x={CHART_PAD.left} y={height - 2} fontSize="9" fill="#213B52">{points.at(0)?.label}</text>
+        <text x={width - CHART_PAD.right} y={height - 2} fontSize="9" fill="#213B52" textAnchor="end">{points.at(-1)?.label}</text>
+        <text x={CHART_PAD.left} y={CHART_PAD.top - 2} fontSize="9" fill="#213B52" textAnchor="start">100%</text>
       </svg>
     </div>
   );

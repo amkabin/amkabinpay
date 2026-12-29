@@ -36,7 +36,6 @@ export function AdminLayout() {
     navigate('/admin/login', { replace: true });
   };
 
-  // Close user menu on outside click or escape
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (userMenuOpen && userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
@@ -135,21 +134,21 @@ export function AdminLayout() {
       <div className="flex">
         <aside
           className={`transition-all duration-300 fixed left-0 top-16 bottom-0 z-20 border-r border-secondary/20 bg-white ${
-            sidebarCollapsed ? 'w-16 md:translate-x-0' : 'w-64 md:translate-x-0'
+            sidebarCollapsed ? 'w-16' : 'w-64'
           }`}
         >
           <div className="p-3">
-            {sidebarCollapsed && (
-              <button
-                onClick={() => setSidebarCollapsed(false)}
-                className="flex items-center justify-center w-full p-2 text-navy hover:bg-workspace rounded-md mb-2"
-                title="Expand sidebar"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </button>
-            )}
+            <button
+              onClick={() => setSidebarCollapsed((open) => !open)}
+              className="flex items-center justify-center w-full p-2 text-navy hover:bg-workspace rounded-md mb-2"
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                {sidebarCollapsed
+                  ? '<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />'
+                  : '<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />'}
+              </svg>
+            </button>
             {sidebarCollapsed ? (
               <nav className="space-y-1">
                 {navItems.map((item) => {
@@ -230,7 +229,7 @@ export function AdminLayout() {
       </div>
 
       {/* Mobile sidebar overlay */}
-      {menuOpen && !sidebarCollapsed && (
+      {menuOpen && (
         <div
           className="fixed inset-0 z-30 bg-navy/90"
           onClick={() => setMenuOpen(false)}
