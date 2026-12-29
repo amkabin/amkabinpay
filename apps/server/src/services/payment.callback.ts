@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Prisma, TransactionStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { badRequest } from '../lib/errors.js';
+import { recordPaymentEvent } from '../lib/events.js';
 import { generateReceiptNumber } from '../lib/reference.js';
 import { parseMpesaCallback, queryStkStatus } from './daraja.service.js';
 import { isTerminal, mapResultCode } from './payment.config.js';
@@ -124,6 +125,10 @@ export async function processCallback(payload: unknown) {
 
   const applied = await applyVerifiedOutcome(transaction.id, finalStatus, parsed, details);
   await recordCallback(key, parsed, transaction.id, applied ? 'PROCESSED' : 'NO_TRANSITION');
+  await recordPaymentEvent(transaction.id, applied ? 'PAYMENT_FINALIZED' : 'CALLBACK_NO_TRANSITION', {
+    status: applied?.status ?? transaction.status,
+    resultCode: parsed.resultCode,
+  });
   return {
     processed: Boolean(applied),
     duplicate: false,

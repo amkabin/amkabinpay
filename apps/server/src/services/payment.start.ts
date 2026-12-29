@@ -1,6 +1,8 @@
+import { Prisma } from '@prisma/client';
 import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import { badRequest, badGateway, conflict } from '../lib/errors.js';
+import { recordPaymentEvent } from '../lib/events.js';
 import { parseAmount } from '../lib/money.js';
 import { normalizeKenyanPhone } from '../lib/phone.js';
 import { nextPaymentReference } from '../lib/reference.js';
@@ -25,7 +27,7 @@ export async function startPayment(input: StartPaymentInput) {
   if (input.idempotencyKey) {
     const existing = await prisma.transaction.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
     if (existing) {
-      if (existing.phoneNumber !== phone || Number(existing.amount) !== amount) {
+      if (existing.phoneNumber !== phone || !existing.amount.equals(new Prisma.Decimal(amount))) {
         throw conflict('Idempotency key was already used with different payment details.');
       }
       return {
@@ -67,7 +69,7 @@ export async function startPayment(input: StartPaymentInput) {
   } catch (error) {
     if (input.idempotencyKey && error instanceof Error && 'code' in error && error.code === 'P2002') {
       const existing = await prisma.transaction.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
-      if (existing && existing.phoneNumber === phone && Number(existing.amount) === amount) {
+      if (existing && existing.phoneNumber === phone && existing.amount.equals(new Prisma.Decimal(amount))) {
         return {
           transactionId: existing.id,
           transactionReference: existing.transactionReference,
@@ -94,16 +96,23 @@ export async function startPayment(input: StartPaymentInput) {
       transactionReference: created.transactionReference,
       callbackUrl: env.DARAJA_CALLBACK_URL,
     });
-    let updated = created;
-    try {
-      updated = await prisma.transaction.update({
-        where: { id: created.id },
-        data: { merchantRequestId: stk.MerchantRequestID, checkoutRequestId: stk.CheckoutRequestID },
-      });
-    } catch {
-      // DB update failed after Daraja accepted the STK Push.
-      // Return success anyway so the frontend navigates to polling.
+    let updated;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        updated = await prisma.transaction.update({
+          where: { id: created.id },
+          data: { merchantRequestId: stk.MerchantRequestID, checkoutRequestId: stk.CheckoutRequestID },
+        });
+        break;
+      } catch {
+        console.error('STK Push reference persistence failed', { attempt: attempt + 1, transactionId: created.id });
+      }
     }
+    if (!updated) throw badGateway('Unable to record the payment request.');
+    await recordPaymentEvent(updated.id, 'STK_PUSH_ACCEPTED', {
+      responseCode: stk.ResponseCode,
+      hasCheckoutRequestId: Boolean(updated.checkoutRequestId),
+    });
     return {
       transactionId: updated.id,
       transactionReference: updated.transactionReference,
@@ -118,8 +127,15 @@ export async function startPayment(input: StartPaymentInput) {
   } catch (error) {
     await prisma.transaction.update({
       where: { id: created.id },
-      data: { status: 'FAILED', resultDescription: 'STK Push initiation failed.' },
+      data: {
+        status: 'FAILED',
+        resultDescription: 'STK Push could not be recorded. No payment was confirmed.',
+        completedAt: new Date(),
+      },
     }).catch(() => undefined);
+    await recordPaymentEvent(created.id, 'STK_PUSH_FAILED', {
+      reason: error instanceof Error ? error.name : 'unknown',
+    });
     throw error;
   }
 }

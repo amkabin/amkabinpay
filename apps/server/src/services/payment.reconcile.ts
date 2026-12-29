@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma.js';
 import { queryStkStatus } from './daraja.service.js';
 import { isTerminal } from './payment.config.js';
+import { recordPaymentEvent } from '../lib/events.js';
 
 const MIN_AGE_MS = 60_000;
 const QUERY_THROTTLE_MS = 15_000;
@@ -25,22 +26,20 @@ export async function reconcileTransaction(transactionId: string, force = false)
     }
     // Only explicit terminal codes from Daraja transition the transaction.
     // Unknown codes mean the transaction is still being processed—leave it pending.
-    if (code === 1032) {
+    if (code === 1032 || code === 1037) {
+      const status = code === 1032 ? 'CANCELLED' : 'TIMEOUT';
       const updated = await prisma.transaction.update({
         where: { id: transaction.id, status: { in: ['PENDING', 'PROCESSING'] } },
-        data: { status: 'CANCELLED', resultCode: code, resultDescription: result.ResultDesc ?? result.ResponseDescription ?? null, completedAt: new Date() },
+        data: { status, resultCode: code, resultDescription: result.ResultDesc ?? result.ResponseDescription ?? null, completedAt: new Date() },
       });
-      return updated;
-    }
-    if (code === 1037) {
-      const updated = await prisma.transaction.update({
-        where: { id: transaction.id, status: { in: ['PENDING', 'PROCESSING'] } },
-        data: { status: 'TIMEOUT', resultCode: code, resultDescription: result.ResultDesc ?? result.ResponseDescription ?? null, completedAt: new Date() },
-      });
+      await recordPaymentEvent(updated.id, 'RECONCILE_FINALIZED', { status, resultCode: code });
       return updated;
     }
     return null;
-  } catch {
+  } catch (error) {
+    await recordPaymentEvent(transaction.id, 'RECONCILE_QUERY_FAILED', {
+      reason: error instanceof Error ? error.name : 'unknown',
+    });
     return null;
   }
 }
