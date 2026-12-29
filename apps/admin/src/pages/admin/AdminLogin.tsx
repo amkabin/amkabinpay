@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Card, CardHeader } from '../../components/ui/card';
@@ -61,7 +61,6 @@ export function AdminLogin() {
           <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</Button>
         </form>
       </Card>
-      <p className="mt-6 text-center text-xs text-[#213B52]"><Link to="/" className="text-[#06CBF6] hover:underline">Back to customer payments</Link></p>
     </div>
   );
 }

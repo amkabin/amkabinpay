@@ -10,8 +10,8 @@ export function AdminReceipts() {
   const [receipts, setReceipts] = React.useState<Transaction[]>([]);
   const [loading, setLoading] = React.useState(true);
   React.useEffect(() => {
-    api.get<ApiEnvelope<{ transactions: Transaction[] }>>('/admin/transactions')
-      .then((res) => setReceipts((res.data?.transactions ?? []).filter((tx) => tx.status === 'SUCCESS' && tx.mpesaReceiptNumber)))
+    api.get<ApiEnvelope<{ transactions: Transaction[] }>>('/admin/transactions?status=SUCCESS&pageSize=100')
+      .then((res) => setReceipts((res.data?.transactions ?? []).filter((tx) => Boolean(tx.mpesaReceiptNumber))))
       .finally(() => setLoading(false));
   }, []);
 
@@ -35,7 +35,7 @@ export function AdminReceipts() {
                     <td className="py-3">{tx.customer?.fullName || tx.phoneNumber}</td>
                     <td className="py-3">{new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(Number(tx.amount))}</td>
                     <td className="py-3"><Badge variant="success">Paid</Badge></td>
-                    <td className="py-3"><a className="text-[#06CBF6] hover:underline text-sm font-medium" href={`${import.meta.env.VITE_API_URL ?? ''}/receipts/${tx.transactionReference}`} target="_blank" rel="noopener noreferrer">Download PDF</a></td>
+                    <td className="py-3">{import.meta.env.VITE_API_URL ? <a className="text-[#06CBF6] hover:underline text-sm font-medium" href={`${import.meta.env.VITE_API_URL}/receipts/${tx.transactionReference}`} target="_blank" rel="noopener noreferrer">Download PDF</a> : '—'}</td>
                   </tr>
                 ))}
                 {receipts.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-[#213B52]">No receipts issued yet.</td></tr>}

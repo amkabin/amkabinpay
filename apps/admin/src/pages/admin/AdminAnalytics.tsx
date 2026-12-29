@@ -1,118 +1,151 @@
 import * as React from 'react';
 import { Card, CardHeader } from '../../components/ui/card';
-import { Button } from '../../components/ui/button';
-import { LineChart, DonutChart, BarChart, type SeriesPoint, type StatusSlice } from '../../components/charts';
+import { Badge } from '../../components/ui/badge';
+import { DateRangeFilter } from '../../components/DateRangeFilter';
+import { LineChart, DonutChart, BarChart, SuccessRateChart, HourlyChart, HorizontalBars, type SeriesPoint, type StatusSlice } from '../../components/charts';
 import { api } from '../../lib/api';
 import type { ApiEnvelope } from '../../lib/api';
+import { formatKes, presetRange, rangeParams, type DateFilter } from '../../lib/dates';
 
-interface DashboardStats {
-  totalAttempts: number;
-  totalRevenue: number;
-  successfulTransactions: number;
-  failedTransactions: number;
-  pendingTransactions: number;
-  uniqueCustomers: number;
-  successRate: number;
+interface Stats { totalSuccessfulVolume: number; successfulTransactions: number; successRate: number; failureRate: number; averageSuccessfulAmount: number }
+interface EventRow { id: string; eventType: string; details: Record<string, unknown>; createdAt: string }
+interface SeriesResponse {
+  series: SeriesPoint[];
+  distribution: StatusSlice[];
+  hourly: Array<{ hour: number; count: number; successful: number; failed: number }>;
+  amountBuckets: Array<{ label: string; count: number }>;
+  recentFailed: Array<{ id: string; transactionReference: string; amount: string; resultDescription: string | null; createdAt: string }>;
+  callbackIssues: Array<{ id: string; checkoutRequestId: string; processingStatus: string; createdAt: string }>;
+  events: EventRow[];
+  health: { databaseConnected: boolean; callbackIssues: number; recentFailures: number };
 }
 
 export function AdminAnalytics() {
-  const [from, setFrom] = React.useState('');
-  const [to, setTo] = React.useState('');
-  const [stats, setStats] = React.useState<DashboardStats | null>(null);
-  const [series, setSeries] = React.useState<SeriesPoint[]>([]);
-  const [distribution, setDistribution] = React.useState<StatusSlice[]>([]);
+  const [filter, setFilter] = React.useState<DateFilter>(() => presetRange('30d'));
+  const [mode, setMode] = React.useState<'day' | 'week' | 'month'>('day');
+  const [stats, setStats] = React.useState<Stats | null>(null);
+  const [data, setData] = React.useState<SeriesResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    const params = new URLSearchParams();
-    if (from) params.set('from', from);
-    if (to) params.set('to', to);
+    const params = rangeParams(filter, mode);
     setLoading(true);
     Promise.all([
-      api.get<ApiEnvelope<DashboardStats>>(`/admin/dashboard/stats?${params}`),
-      api.get<ApiEnvelope<{ series: SeriesPoint[]; distribution: StatusSlice[] }>>(`/admin/dashboard/series?${params}`),
+      api.get<ApiEnvelope<Stats>>(`/admin/dashboard/stats?${rangeParams(filter)}`),
+      api.get<ApiEnvelope<SeriesResponse>>(`/admin/dashboard/series?${params}`),
     ])
-      .then(([a, b]) => {
-        setStats(a.data ?? null);
-        setSeries(b.data?.series ?? []);
-        setDistribution(b.data?.distribution ?? []);
-        setError(null);
-      })
+      .then(([a, b]) => { setStats(a.data ?? null); setData(b.data ?? null); setError(null); })
       .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load analytics.'))
       .finally(() => setLoading(false));
-  }, [from, to]);
+  }, [filter, mode]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[#061528]">Analytics</h1>
-          <p className="text-[#213B52]">Payment activity and performance metrics.</p>
+      <div className="space-y-3">
+        <div><h1 className="text-xl font-bold text-[#061528]">Analytics &amp; Reports</h1><p className="text-[#213B52]">Real transaction data and operational health (times in EAT).</p></div>
+        <div className="flex flex-wrap items-end gap-3">
+          <DateRangeFilter filter={filter} onChange={setFilter} />
+          <div>
+            <label className="block text-sm font-medium text-[#061528] mb-1" htmlFor="bucket-mode">Group by</label>
+            <select id="bucket-mode" value={mode} onChange={(e) => setMode(e.target.value as 'day' | 'week' | 'month')} className="h-10 rounded-md border border-[#213B52] bg-white px-3 text-sm">
+              <option value="day">Day</option><option value="week">Week</option><option value="month">Month</option>
+            </select>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Input label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Input label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          <Button variant="outline" onClick={() => { setFrom(''); setTo(''); }} className="h-10 px-4">
-            Reset
-          </Button>
-        </div>
       </div>
-
-      {error && <p className="text-sm text-[#EF4444]">{error}</p>}
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
-          <CardHeader title="Revenue trend" subtitle="Successful payments over time." />
-          <div className="h-64 w-full">
-            <LineChart points={series} />
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title="Status distribution" subtitle="Transaction outcomes." />
-          <div className="h-64 w-full flex items-center">
-            <DonutChart slices={distribution} />
-          </div>
-        </Card>
-        <Card className="lg:col-span-3">
-          <CardHeader title="Transaction volumes" subtitle="Attempts per period." />
-          <div className="h-64 w-full">
-            <BarChart points={series} />
-          </div>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {stats && [
-          { label: 'Total Revenue', value: `KES ${stats.totalRevenue.toLocaleString()}`, variant: 'success' },
-          { label: 'Successful', value: String(stats.successfulTransactions), variant: 'success' },
-          { label: 'Pending', value: String(stats.pendingTransactions), variant: 'pending' },
-          { label: 'Failed', value: String(stats.failedTransactions), variant: 'danger' },
-          { label: 'Customers', value: String(stats.uniqueCustomers), variant: 'neutral' },
-          { label: 'Success Rate', value: `${stats.successRate}%`, variant: 'neutral' },
-        ].map((stat) => (
-          <Card key={stat.label}>
-            <CardHeader title={stat.label} />
-            <div className="mt-2 text-3xl font-bold text-[#061528]">{stat.value}</div>
-          </Card>
-        ))}
-      </div>
-
+      {error && <p className="text-sm text-[#EF4444]" role="alert">{error}</p>}
       {loading && <p className="text-sm text-[#213B52]">Loading analytics...</p>}
-    </div>
-  );
-}
-
-function Input({ label, type, value, onChange }: { label: string; type: string; value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
-  return (
-    <div className="w-full">
-      <label className="block text-sm font-medium text-[#061528] mb-1">{label}</label>
-      <input
-        className="flex h-10 w-full rounded-md border border-[#213B52] bg-[#ffffff] px-3 py-1 text-sm text-[#061528] placeholder:text-[#6b7280] focus:outline-none focus:ring-2 focus:ring-[#06CBF6] focus:border-[#06CBF6]"
-        type={type}
-        value={value}
-        onChange={onChange}
-      />
+      {stats && (
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          {[
+            ['Successful Volume', formatKes(stats.totalSuccessfulVolume)],
+            ['Successful Payments', String(stats.successfulTransactions)],
+            ['Success Rate', `${stats.successRate}%`],
+            ['Failure Rate', `${stats.failureRate}%`],
+            ['Avg Successful Amount', formatKes(stats.averageSuccessfulAmount)],
+          ].map(([label, value]) => (
+            <Card key={label} className="p-4"><p className="text-xs text-[#213B52]">{label}</p><p className="mt-2 text-lg font-bold text-[#061528]">{value}</p></Card>
+          ))}
+        </div>
+      )}
+      {data && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Payment volume over time" subtitle="Successful KES volume per period." />
+            <div className="h-64"><LineChart points={data.series} /></div>
+          </Card>
+          <Card>
+            <CardHeader title="Status distribution" subtitle="All attempts in the selected period." />
+            <div className="flex items-center"><DonutChart slices={data.distribution} /></div>
+          </Card>
+          <Card className="lg:col-span-3">
+            <CardHeader title="Successful versus failed transactions" subtitle="Attempts per period by outcome." />
+            <div className="h-64"><BarChart points={data.series} /></div>
+          </Card>
+          <Card className="lg:col-span-2">
+            <CardHeader title="Payment success-rate trend" subtitle="Successful share per period." />
+            <div className="h-48"><SuccessRateChart points={data.series} /></div>
+          </Card>
+          <Card>
+            <CardHeader title="Payment amount distribution" subtitle="Transaction count by KES band." />
+            <HorizontalBars rows={data.amountBuckets.map((b) => ({ label: b.label, value: b.count }))} ariaLabel="Payment amount distribution" />
+          </Card>
+          <Card className="lg:col-span-3">
+            <CardHeader title="Hourly transaction activity" subtitle="00:00–23:00 EAT across selected period." />
+            <HourlyChart hours={data.hourly} />
+          </Card>
+        </div>
+      )}
+      {data && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card className="space-y-3">
+            <CardHeader title="System monitoring" subtitle="Live database and callback processing status." />
+            <div className="flex flex-wrap gap-3 text-sm">
+              <Badge variant={data.health.databaseConnected ? 'success' : 'danger'}>
+                Database: {data.health.databaseConnected ? 'Connected' : 'Unavailable'}
+              </Badge>
+              <Badge variant={data.health.callbackIssues === 0 ? 'success' : 'pending'}>
+                Callback issues: {data.health.callbackIssues}
+              </Badge>
+            </div>
+            <h3 className="font-semibold text-[#061528]">Recent failed transactions</h3>
+            {data.recentFailed.length === 0 ? <p className="text-sm text-[#213B52]">No recent failures.</p> : (
+              <ul className="space-y-1 text-sm">
+                {data.recentFailed.map((tx) => (
+                  <li key={tx.id} className="flex justify-between gap-2 border-b border-[#213B52]/10 py-1">
+                    <span className="font-mono">{tx.transactionReference}</span>
+                    <span className="text-[#213B52] text-right">{tx.resultDescription || 'Failed'}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {data.callbackIssues.length > 0 && (
+              <>
+                <h3 className="font-semibold text-[#061528]">Callback processing issues</h3>
+                <ul className="space-y-1 text-sm">
+                  {data.callbackIssues.map((row) => (
+                    <li key={row.id} className="flex justify-between gap-2"><span className="font-mono">{row.checkoutRequestId}</span><Badge variant="pending">{row.processingStatus}</Badge></li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Card>
+          <Card className="space-y-3">
+            <CardHeader title="Recent payment events" subtitle="Operational log without secrets." />
+            {data.events.length === 0 ? <p className="text-sm text-[#213B52]">No payment events recorded.</p> : (
+              <ul className="space-y-1 text-sm">
+                {data.events.map((event) => (
+                  <li key={event.id} className="flex justify-between gap-2 border-b border-[#213B52]/10 py-1">
+                    <span className="font-medium text-[#061528]">{event.eventType}</span>
+                    <span className="text-xs text-[#213B52]">{new Date(event.createdAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

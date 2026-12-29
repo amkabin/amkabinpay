@@ -17,6 +17,7 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [ready, setReady] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
   const [admin, setAdmin] = React.useState<{ email: string; fullName: string; role: string } | null>(null);
 
   React.useEffect(() => {
@@ -50,7 +51,8 @@ export function AdminLayout() {
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => {}}
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
               className="md:hidden p-2 text-[#213B52] hover:bg-[#F4F8FB] rounded-md"
               aria-label="Toggle sidebar"
             >
@@ -79,9 +81,18 @@ export function AdminLayout() {
       </header>
 
       <div className="max-w-6xl mx-auto px-6 py-6">
+        {menuOpen && (
+          <nav className="md:hidden mb-6 flex flex-col gap-1 bg-white border border-[#213B52]/20 rounded-lg p-3" aria-label="Admin navigation">
+            {navItems.map((item) => (
+              <Link key={item.to} to={item.to} onClick={() => setMenuOpen(false)}
+                className={`px-3 py-2 rounded-md text-sm font-medium ${location.pathname === item.to ? 'bg-[#061528] text-white' : 'text-[#213B52]'}`}>
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        )}
         <aside className="hidden md:flex flex-col w-64 h-[calc(100vh-112px)] fixed left-0 top-16 bottom-0 border-r border-[#213B52]/20 bg-white">
           <div className="p-4">
-            <img src="/brand/amkabin-logo.png" alt="Amkabin" className="h-8 w-auto mb-6 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
             <nav className="space-y-1">
               {navItems.map((item) => {
                 const active = location.pathname === item.to;

@@ -29,5 +29,5 @@ export const router = createBrowserRouter([
       { path: 'profile', element: <AdminProfile /> },
     ],
   },
-  { path: '*', element: <AdminDashboard /> },
+  { path: '*', element: <AdminLogin /> },
 ]);
